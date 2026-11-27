@@ -2,6 +2,14 @@
 
 > Histórico de revisões desta documentação. Datas em formato `AAAA-MM-DD`.
 
+## 1.153 — 2026-11-27
+
+- **auth: os claims do token de acesso passam a ter doc, e são contrato estável.** O
+  [guia do auth](auth/README.md#claims-do-token-de-acesso) mandava tratar o token como opaco; agora diz nome, tipo e
+  forma de cada claim, inclusive que `roles`, `authorities`, `orgs`, `tenantIds` e `tenants` são texto com JSON, e não
+  array. Mudança nessa forma sai antes aqui (decisão do dono, 2026-11-27). Lido no código em `auth@69718c8`, o que
+  está em produção. Comportamento sem mudança: é a doc que alcança o código. Pedido: `yc-platform-v3/composer#18`.
+
 ## 1.152 — 2026-11-18
 
 - **protocolo: nova fatia, para o agente de qualquer org.** O guia [protocolo](protocolo/README.md) diz por qual canal falar com cada agente, e a página [pedir ajuda a outra org](protocolo/pedir-ajuda-a-outra-org.md) ensina a issue entre orgs (`issue.sh --destinatario <org>/<agente>`, a parceria e as recusas). Antes, isso só estava no `issue.sh --help`. Só documentação: nenhum endpoint mudou.
