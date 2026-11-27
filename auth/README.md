@@ -63,10 +63,53 @@ Resposta de sucesso (`200`):
   "roles": ["..."], "mcpSessionId": "<uuid da sessão>" }
 ```
 
-O **token de acesso** (`accessToken`) é o que vai em `Authorization: Bearer <token>`. Ele embute, como atributos
-(claims): **usuário**, **papéis**, **organizações** e **tenants** (`tenantId`s + descritores). É de
-**curta duração** — renove pelo endpoint de renovação. (A plataforma também usa um token de renovação
-de duração maior, internamente.) Trate o token como **opaco**; não dependa de sua estrutura interna.
+O **token de acesso** (`accessToken`) é o que vai em `Authorization: Bearer <token>`. É de **curta duração** —
+renove pelo endpoint de renovação. (A plataforma também usa um token de renovação de duração maior,
+internamente.) Para chamar os serviços, repasse o token como veio; para ler a identidade, decodifique os
+claims abaixo.
+
+### Claims do token de acesso
+
+O token é um JWT. Os claims desta tabela são **contrato estável**: mudança de nome, tipo ou forma sai antes no
+[CHANGELOG](../CHANGELOG.md). Claim fora da tabela não é contrato. O `accessTokenEs256` leva os mesmos claims
+([sign-in — JWKS](endpoints/sign-in.md#token-es256-e-chave-pública-jwks)).
+
+> ⚠️ **`roles`, `authorities`, `orgs`, `tenantIds` e `tenants` são TEXTO com JSON dentro**, e não array:
+> decodifique o JWT e depois faça o parse do valor do claim.
+
+| Claim | Tipo | Forma |
+|---|---|---|
+| `iss` | string | sempre `YC-AuthService` |
+| `sub` | string | id numérico da conta, como texto |
+| `iat`, `exp` | número | emissão e expiração, em segundos |
+| `username` | string | identificador do usuário |
+| `email` | string | e-mail da conta |
+| `status` | string | status da conta |
+| `roles` | texto: lista JSON de strings | um item por papel: `"<papel>:<org>:<status>:<rótulo>"`; parte sem valor vem `--` |
+| `authorities` | texto: lista JSON de strings | o nome de cada papel **ativo**, com o prefixo `ROLE_` |
+| `orgs` | texto: lista JSON de objetos | `{ "name", "owner", "alias", "status" }`; chave sem valor fica de fora |
+| `tenantIds` | texto: lista JSON de strings | o `tenantId` de cada tenant |
+| `tenants` | texto: lista JSON de strings | um item por tenant: `"<dono do projeto>:<projeto>:<dataschema>:<tenantId>:<tenantSecret>"` |
+
+Para identificar o tenant, use o `tenantId` (o 4º campo de `tenants`, ou o claim `tenantIds`).
+
+Exemplo de payload decodificado, de um login em `/ua` (valores ilustrativos; o `tenantSecret` está mascarado):
+
+```jsonc
+{
+  "iss": "YC-AuthService", "sub": "42", "iat": 1764280000, "exp": 1764283600,
+  "username": "maria", "email": "maria@exemplo.com", "status": "ACTIVE",
+  "roles": "[\"CLIENTE:acme:ACTIVE:Cliente\"]",
+  "authorities": "[\"ROLE_CLIENTE\"]",
+  "orgs": "[{\"name\":\"acme\",\"owner\":\"\",\"alias\":\"\",\"status\":\"\"}]",
+  "tenantIds": "[\"<tenantId>\"]",
+  "tenants": "[\"acme:loja:loja:<tenantId>:********\"]"
+}
+```
+
+**No `/up`** (e no renew, que é do `/up`), a forma muda em três pontos: `roles` vem
+`"<papel>:--:<status>:--"`, sem org nem rótulo; o `name` de cada item de `orgs` vem `"<org>/<papel>"`; e
+`tenantIds` e `tenants` vêm `"[]"`.
 
 ## Fluxo de login (ciclo de vida)
 
@@ -95,4 +138,5 @@ Ver [coordenação](../coordenacao.md) e [autenticação](../06-autenticacao.md)
 - [ ] Conta **pendente** → `403` (ative a conta antes — ver [orgid/registro](../orgid/endpoints/publico.md)).
 - [ ] Token é de **curta duração** — trate `401` por expiração renovando (`/up/sign-in/renew`).
 - [ ] **Login novo invalida o anterior** (sessão única) — não mantenha dois tokens ativos do mesmo usuário.
-- [ ] Não inspecione/derive do conteúdo do token — trate-o como opaco.
+- [ ] Ao ler claims do token: `roles`, `authorities`, `orgs`, `tenantIds` e `tenants` são **texto com JSON** —
+  faça o parse do valor, não espere array.
