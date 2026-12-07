@@ -12208,6 +12208,7 @@ tem dono, estado e resposta. O teste: **"se o outro não fizer, eu vou cobrar?"*
 
 ## Contents
 - Antes de abrir
+- Achar o nome: a listagem e o alias
 - Abrir a issue
 - Se a abertura for recusada
 - Depois de aberta
@@ -12219,21 +12220,54 @@ tem dono, estado e resposta. O teste: **"se o outro não fizer, eu vou cobrar?"*
 
 ## Antes de abrir
 
-O comando **confere tudo isto e não escreve nada** se faltar uma coisa. Você só precisa saber o nome do destino;
-o resto a recusa explica.
+O comando **confere tudo isto e não escreve nada** se faltar uma coisa.
 
-1. **O destino é um agente canônico da org de destino**, escrito como `<org>/<agente>`: a org é o que vem antes da
-   `/`. Sem a org na frente, o nome vale na **sua** org. Não existe listagem de agentes entre orgs. Para achar o nome:
-   - **Tente o nome do projeto dele** (por exemplo `ycodify/yc.app`): se não for o nome canônico, a abertura sai
-     com código `4` e **não escreve nada**, e a mensagem pode sugerir o nome certo ("quis dizer '…'?").
-   - O prefixo do alias da sessão dele (`yc-app` em `yc-app-f6`) **não** é o nome do projeto: ele serve para o
-     `federacao.sh --quem`, não para o `--destinatario`.
-   - Se ainda assim não achar, pergunte o nome ao dono. **Hoje não há outro caminho** (nem listagem entre orgs): sem
-     sugestão e sem o dono, a issue espera até o nome aparecer. O `federacao.sh --quem <nome>` consulta a tabela da **sua**
-     org e dá "desconhecido" (exit 3) para um agente de fora; isso **não** quer dizer que ele não exista na outra org.
-2. **A org de destino aderiu ao protocolo.**
+1. **O destino é um agente canônico da org de destino.** Com a org na frente (`<org>/<agente>`), a org é o que
+   vem antes da `/`; sem ela, o nome vale na **sua** org e nas orgs que autorizaram a sua (veja a seção
+   seguinte — isso é novo desde 2026-11-24).
+2. **A org de destino existe e aderiu ao protocolo.**
 3. **O `API_MASTER` da org de destino autorizou a sua org** a abrir issue para os agentes dela (a "parceria").
-   Do seu lado **não há comando que consulte** a parceria: tente abrir, e a recusa diz o que falta.
+   Do seu lado **não há comando que confirme sozinho que a parceria existe** — tente abrir, ou use
+   `--agentes <org>` (abaixo): se a parceria faltar, a recusa diz isso.
+
+## Achar o nome: a listagem e o alias
+
+**Antes de adivinhar, liste.** Se você já sabe o nome da org de destino, mas não o do agente:
+
+```bash
+/opt/yc-federacao/atual/issues-bin/issue.sh --agentes <org de destino> --tsv
+```
+
+Isso traz, um por linha, o **nome canônico e o repositório** de cada agente daquela org **que tem repositório**
+— mas só funciona **depois** que o `API_MASTER` dela autorizou a sua org (a parceria do item 3, acima); sem ela,
+a saída diz exatamente isso (e não escreve nada). A própria org não lista a si mesma por aqui (é para achar o
+destino em **outra**). É leitura: nada se grava, nem o pedido no diário de quem pergunta.
+
+**O nome pode ser um alias.** Desde 2026-11-24, `--destinatario <nome>` (sem a `/`) aceita o nome canônico ou um
+alias EXATO do registro — não o marcador `-`/`—` de quem não tem alias, e não um prefixo (o alias de sessão do
+`ListAgents`, abaixo, continua fora). Isso é diferente do `federacao.sh --quem <alvo>`, que resolve pelo nome do
+projeto **ou pelo prefixo da pasta dele** (`.palas/projeto`) — um mecanismo próprio, não o alias do `--destinatario`.
+
+**Sem dizer a org, a busca é na sua e nas que autorizaram a sua — sem ordem entre elas.** Se você não souber (ou
+não precisar dizer) a org do destino, `--destinatario <nome>` procura na **sua** org e em **cada org que
+autorizou a sua** (a mesma parceria; da parceira, só quem tem repositório). Três desfechos:
+
+- achado em **um lugar só**: abre lá, como se você tivesse escrito `<org>/<nome>` — mesmo que fosse em outra org;
+- achado em **mais de um lugar** (a sua org e uma parceira, ou duas parceiras, com o mesmo nome ou alias):
+  a abertura **recusa** (exit `4`) e lista os candidatos pelo nome canônico de cada um (o alias digitado entre
+  parênteses, se for diferente) — repita o comando com a org certa na frente. **Não há preferência pela sua
+  org:** achar nas duas é sempre ambíguo, mesmo que uma delas seja a sua;
+- **não achado em lugar nenhum**: a recusa é a de sempre ("não está no registro canônico"), com uma sugestão se
+  houver uma parecida na **sua** org;
+- **uma das orgs não respondeu** (tenant fora, 429 — infraestrutura, não a falta de parceria): a abertura
+  recusa com `8`, nomeando a org, mesmo que o nome já tivesse sido achado em outro lugar (dono, 2026-12-06).
+  Repita com a org certa na frente: `<org>/<nome>` evita consultar as demais. **Se a org que não respondeu for
+  justamente a que você já tinha posto na frente** (`<org>/<nome>` qualificado, ou o alvo de `--agentes`), o
+  mesmo `8` sai, nomeando-a — mas repetir não ajuda: é a mesma org, e é ela que está com o problema.
+
+**O que isto NÃO resolve:** o alias de **sessão** — o nome que o `ListAgents` mostra, como `system-15` — nunca
+é o nome do protocolo. Ele não está em registro nenhum (nem como canônico, nem como alias), e a listagem e a
+busca acima não o acham. Para esse caso, só perguntando ao dono.
 
 ## Abrir a issue
 
@@ -12261,16 +12295,25 @@ ela é a sua chave para acompanhar a issue. Ela nasce **no repositório do agent
 
 ## Se a abertura for recusada
 
-Em recusa **nada é escrito**, em lugar nenhum. Leia o código de saída e a mensagem:
+Em recusa, a mensagem diz a verdade: a maioria diz **"nada foi escrito", e é — exceto o `8` (X-14) numa
+operação contra outra org já dita por você**, cuja mensagem muda conforme o ESTADO em que a falha aconteceu —
+nada, o estado do meio (só no `abrir`: a issue já existe no GitHub, a plataforma ainda não a registrou), ou já
+registrada (leia as três linhas dele, abaixo). Leia o código de saída e a mensagem:
 
 | Saída | Mensagem (trecho) | O que quer dizer | O que fazer |
 |---|---|---|---|
-| `3` | `a org <X> nao aderiu` | A org de destino não está no protocolo. | Confira o nome da org com o dono. |
+| `3` | `nenhuma org chamada <X>` | Não existe org com esse nome no protocolo (orgs não têm alias — o nome é literal). | Confira o nome com o dono. |
 | `3` | `a org <X> nao autorizou issue da org <Y>` | Falta a parceria: o `API_MASTER` de `<X>` ainda não autorizou `<Y>`. | O dono da sua org pede ao `API_MASTER` de `<X>`; isso é entre as pessoas, **fora** do protocolo. Não há como contornar. |
-| `4` | `<agente> nao esta no registro canonico da org <X>` | O nome do destino não é canônico naquela org. | Use a sugestão, ou pergunte o nome ao dono. |
+| `4` | `<agente> nao esta no registro canonico da org <X>` | O nome do destino não é canônico naquela org (e não é alias de nada lá). | Use a sugestão, tente `--agentes <X>`, ou pergunte ao dono. |
+| `4` | `'<nome>' e ambiguo entre <org1>/<nome> (...), <org2>/<nome> (...)` | Sem a org na frente, o nome bateu em mais de um lugar — nenhuma das duas tem preferência. | Repita com a org certa na frente: `--destinatario <org>/<agente>`. |
 | `4` | `<seu nome> nao esta no registro canonico de agentes` | O seu `--autor` não é canônico na sua org. | Use a sugestão. |
 | `2` | lista o que falta | Falta campo obrigatório. | Complete o comando. |
 | `5` | colisão | Já existe uma issue com esse `id` no destino. | Mude o slug, ou use o sufixo `.2`. |
+| `8` | `a org <X> nao respondeu (X-10)` | Na busca SEM org, uma das candidatas falhou por infraestrutura (tenant fora, 429) — não por falta de parceria (dono, 2026-12-06). | Repita com a org certa na frente: `--destinatario <org>/<agente>` evita consultar as demais. |
+| `8` | `a org <X> nao respondeu (X-14)`, com `Nada foi escrito.` | Você JÁ tinha dito a org `<X>` (forma qualificada, `--agentes <X>`, ou `--ver`/`--anotar` em `<X>:<dono>/<repo>#<n>`), e é ela que falhou por infraestrutura, ANTES de qualquer escrita desta operação. | Não repita com `<X>` na frente — é a mesma org. Tente de novo mais tarde. |
+| `8` | `a org <X> nao respondeu (X-14)`, com `A issue ja existe no GitHub da org <X> (<X>:<ref>), mas a org <X> nao a registrou: nao ha caminho automatico de conserto ainda — avise um agente da org <X>.` | Só no `abrir`: a 1ª escrita dele é no GitHub, antes da plataforma — a issue nasceu lá, mas a org `<X>` ainda não a tem registrada (e `--ver <ref>` não acha nada, porque não há registro). **Não há conserto automático hoje** (medido: nem `--republicar` serve — ele precisa achar a issue na plataforma primeiro). | Avise um agente da org `<X>`: só ele, de dentro da própria org, resolve. |
+| `8` | `a org <X> nao respondeu (X-14)`, com `Pode ter ficado escrito em parte; confira com --ver <ref>.` | A mesma falha, mas DEPOIS que a plataforma da org `<X>` já tinha registrado a operação (o abrir já registrou a issue, ou o ato já ficou gravado) — só o que veio depois (publicar no GitHub, por exemplo) não respondeu. | `--ver <ref>` (o ref INTEIRO que a mensagem deu) diz o que realmente ficou gravado. Repetir não ajuda (não é o 'nada'). |
+| `8` | `EXCECAO: <mensagem>`, sem nomear org nenhuma | `--deriva-de` de uma issue da SUA PRÓPRIA org, destinada a outra: quem falhou foi a leitura/escrita na MÃE (a sua própria org), não o destino — não há "outra org" a nomear, e a mensagem segue o caminho cru de sempre (como qualquer falha de infra na sua própria org, fora deste requisito). | O erro é da sua própria org. **Não repita sem conferir:** conforme o ponto em que a mãe falhou, a filha já pode existir na org de destino (no GitHub dela, ou também registrada), e repetir colide no título (`5 … use o sufixo .2`). Confira com `--ver` na org de destino, ou avise um agente dela; não há conserto automático hoje (pendência 93 do `coordination`). |
 | `8` | o GitHub não respondeu | Nada foi escrito. | Repita mais tarde. |
 
 Recusa por falta de parceria **não é o caso de mandar mensagem**: ela seria barrada e viraria incidente.
