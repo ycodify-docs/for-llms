@@ -2,6 +2,14 @@
 
 > Histórico de revisões desta documentação. Datas em formato `AAAA-MM-DD`.
 
+## 1.154 — 2026-12-12
+
+- **orgid: a forma aceita do `username` passa a ter doc.** Na conta de plataforma, só letras de `a` a `z`, gravadas em
+  minúscula; na conta externa criada já com papel, minúsculas e dígitos; nas duas, mínimo de 3. Ver
+  [registro](orgid/endpoints/publico.md) e [associação `/ua`](orgid/endpoints/ua-associacao.md). Lido no código em
+  `orgid@d746542`, o que está em produção. Comportamento sem mudança: é a doc que alcança o código. Pedido:
+  `yc-platform-v3/composer#19`.
+
 ## 1.153 — 2026-11-27
 
 - **auth: os claims do token de acesso passam a ter doc, e são contrato estável.** O
