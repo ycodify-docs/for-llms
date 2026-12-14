@@ -8731,6 +8731,22 @@ O pacote inteiro é validado antes de qualquer coisa ser gravada. Falhou uma ent
 `recarga.adicionadas`, e o motivo está em `recarga.descartados`. Arquivo de apoio também aparece em `descartados`, com
 "não exporta função", e nele isso é o esperado.
 
+Cada item de `descartados` tem dois campos, e os itens de `motivos`, no `409`, têm a mesma forma:
+
+```json
+[
+  { "rota": "acme/vendas/vendas/_shared/apoio", "motivo": "nao exporta funcao" },
+  { "rota": "acme/vendas/vendas/pedido/criar", "motivo": "falhou ao carregar: Cannot find module '../nao-existe'" }
+]
+```
+
+- `rota` começa pela organização e não tem extensão, como em `rotas`. Arquivo `.json` nunca aparece;
+- `motivo` é `nao exporta funcao` ou começa por `falhou ao carregar: `, seguido da primeira linha do erro.
+
+A lista é de **todo o serviço**. Para saber se a sua publicação tem processador que não carregou, cruze-a com as `rotas` da
+resposta. O que estiver nas duas com `falhou ao carregar` é defeito; com `nao exporta funcao`, só é esperado em arquivo de
+apoio.
+
 > **Como evitar.** Deixe o topo do arquivo sem trabalho: só declarações e importações do que existe no ambiente. Tudo que
 > possa falhar vai **dentro** da função exportada, onde a falha vira um `400` visível na chamada.
 
