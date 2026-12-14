@@ -51,11 +51,12 @@ assíncronos, desde que tolere reentrega; no **caminho crítico do comando**, ev
 | Operação | Método · Path | Documento |
 |---|---|---|
 | Executar função (rota) | `POST /br` | [endpoints/br.md](endpoints/br.md) |
-| Implantar processadores de uma organização | `POST /processors/deploy/{org}` | [endpoints/processors-deploy.md](endpoints/processors-deploy.md) |
-| Desfazer a última publicação | `POST /processors/rollback/{org}/{backupId}` | [endpoints/processors-deploy.md](endpoints/processors-deploy.md) |
+| Publicar processadores de um project | `POST /processors/deploy/{org}/{project}` | [endpoints/processors-deploy.md](endpoints/processors-deploy.md) |
+| Remover um processador | `DELETE /processors/deploy/{org}/{project}/{rota}` | [endpoints/processors-deploy.md](endpoints/processors-deploy.md#remover) |
+| Desfazer uma publicação ou remoção | `POST /processors/rollback/{org}/{project}/{backupId}` | [endpoints/processors-deploy.md](endpoints/processors-deploy.md#desfazer) |
 | Consultar o log de execução | `GET /logs/query/…` | [endpoints/logs.md](endpoints/logs.md) |
 
-> **As rotas administrativas exigem um cabeçalho a mais.** Publicação, rollback e consulta de log passam
+> **As rotas administrativas exigem um cabeçalho a mais.** Publicação, remoção, rollback e consulta de log passam
 > pela borda como rotas administrativas e pedem `X-Forger-Credential` — que **nunca** vai junto com
 > `X-Tenant-Id`. O `POST /br` não é afetado: ele é chamado pelo motor de comandos dentro do cluster.
 

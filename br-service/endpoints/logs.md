@@ -95,6 +95,23 @@ Esta rota **não** usa `Authorization`, e **não** aceita `X-Tenant-Id`.
 > evento. A consulta normaliza isso — o campo `tenantId` é preenchido a partir de qualquer uma dessas
 > origens, e só fica vazio quando nenhuma delas trouxe o dado.
 
+### Atos de implantação
+
+[Publicar, remover e desfazer](processors-deploy.md) processadores também deixam registro, inclusive quando são
+recusados. São as linhas que têm o campo `evento`, e não têm `route` nem `tenantId`:
+
+| Campo | O que é |
+|---|---|
+| `evento` | `publicacao` · `remocao` · `desfazer` |
+| `quem` · `papeis` | o usuário do token e os papéis dele naquela organização. `quem` é `null` se o token não foi aceito |
+| `org` · `project` | o alvo, como veio na URL |
+| `outcome` · `httpStatus` | `success`, `recusado` (4xx) ou `falhou` (5xx), e o código respondido |
+| `adicionados` · `atualizados` · `removidos` | os arquivos que entraram, mudaram e saíram |
+| `backupId` · `desfeito` | o id para desfazer este ato, e o id do ato que ele desfez |
+| `erroTipo` · `erroMensagem` | o motivo da recusa ou da falha |
+
+Para ver os atos de uma organização, use `"org":"acme"` como `term`, codificado no caminho: `%22org%22%3A%22acme%22`.
+
 ### O payload
 
 O registro guarda **sempre** os metadados da execução. Os **dados do comando** — o payload — dependem do
@@ -128,7 +145,7 @@ Corpo de erro: `{ status, mensagem, tipo }`. Catálogo geral: [../erros.md](../e
 
 ## Alcance e retenção
 
-- Só há registro do que passou pelo **próprio br-service** — execuções de regra, coordenação e projeção.
+- Só há registro do que passou pelo **próprio br-service** — execuções de regra, coordenação e projeção, e atos de implantação.
   O que acontece no motor de comandos não aparece aqui.
 - O registro é gravado **depois** de a requisição terminar, em qualquer desfecho: sucesso, falha de
   validação e exceção do processador entram igual.

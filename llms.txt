@@ -67,7 +67,7 @@
 - [Acesso a dados de dentro do processador](br-service/acesso-a-dados.md): com que identidade ler, por que o token do usuário pode devolver lista vazia com `200`, os controles de acesso e o que fazer quando a projeção não aparece.
 - [Autoria de processadores](br-service/processadores.md): caminho do arquivo → rota, forma do export, o que o processador recebe e devolve, publicação, diagnóstico.
 - [executar função (/br)](br-service/endpoints/br.md) · [Erros](br-service/erros.md) · [Exemplos](br-service/exemplos.md) · [OpenAPI](br-service/openapi.yaml)
-- [implantar processadores](br-service/endpoints/processors-deploy.md): publicar e desfazer a árvore de uma organização por arquivo compactado; os três cabeçalhos, o teto e como conferir o que entrou.
+- [implantar processadores](br-service/endpoints/processors-deploy.md): publicar, remover e desfazer os processadores de um project; quem pode, o formato do pacote e a garantia de que nada some sem pedido.
 - [consultar o log de execução](br-service/endpoints/logs.md): registro das execuções por termo, arquivo do erro e intervalo; o que é gravado e o que não é.
 
 ## filer (arquivos anexos a agregados) — serviço transversal
