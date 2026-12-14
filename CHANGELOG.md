@@ -5,7 +5,8 @@
 ## 1.156 — 2026-12-14
 
 - **br-service: o project `protocolo` de cada organização fica reservado à plataforma.** Publicar, remover ou desfazer
-  nele com a credencial de um aplicativo passa a responder `403`, `tipo: ProjectReservado`, sem mudar nada. Os outros
+  nele passa a exigir a aprovação de um `API_MASTER`, com passkey, no painel. Sem ela: `403`, `tipo: AprovacaoNecessaria`,
+  sem mudar nada. Os outros
   projects seguem iguais. Ver [implantar processadores](br-service/endpoints/processors-deploy.md#o-project-protocolo-é-da-plataforma).
   Pedido em `yc-platform-v3/br-service#8`. Ainda sem deploy.
 
