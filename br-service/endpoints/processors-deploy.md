@@ -29,9 +29,8 @@
 Cada operação mexe **só naquele project**. Os outros projects da organização, e os de outras organizações, não são
 tocados: dois publicadores podem dividir uma organização sem um apagar o trabalho do outro.
 
-> ⛔ **As URLs por organização foram desativadas.** `POST /processors/deploy/{org}` e
-> `POST /processors/rollback/{org}/{backupId}` trocavam a árvore inteira da organização. Hoje respondem `410`, com a
-> URL nova na mensagem, e não mudam nada.
+> ⛔ **Não há publicação por organização.** As URLs sem o `{project}`, que trocavam a árvore inteira da organização, foram
+> removidas (CHANGELOG 1.151). Quem as chamava passa a fazer um pedido por project.
 
 ### Variáveis de caminho
 
@@ -251,7 +250,6 @@ Corpo: `{ status, mensagem, tipo }`, com a lista indicada quando houver. Catálo
 | `404` | `NaoEncontrado` | o arquivo a remover, ou o backup, não existe |
 | `409` | `RotasSumiriam` | a mudança tiraria do ar rota que ninguém pediu para tirar: listas em `rotas` e `motivos`. **Já foi desfeita** |
 | `409` | `MudouDepois` · `BackupIncompleto` · `BackupDaOrganizacao` | ver [desfazer](#desfazer) |
-| `410` | `UrlDesativada` | URL antiga, por organização |
 | `500` | — | falha ao gravar ou trocar. A mudança não vale |
 | `503` | `ConferenciaIndisponivel` | não foi possível conferir o project. Tente de novo |
 | `503` | `ConfiguracaoAusente` | implantação não provisionada neste ambiente |

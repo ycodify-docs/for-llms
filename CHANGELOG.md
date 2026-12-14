@@ -7,11 +7,11 @@
 - **br-service: publicar processadores passa a ser por project, e nunca remove.** ⚠️ **Muda a URL.** Publicar é
   `POST /processors/deploy/{org}/{project}`, remover é `DELETE /processors/deploy/{org}/{project}/{rota}` e desfazer é
   `POST /processors/rollback/{org}/{project}/{backupId}`. As URLs por organização trocavam a árvore inteira dela, e um
-  publicador apagava os processadores do outro; passam a responder `410`. Passa a exigir `API_MASTER` ou `API_ENGINEER`
+  publicador apagava os processadores do outro; foram **removidas**. Passa a exigir `API_MASTER` ou `API_ENGINEER`
   na organização da URL, e que o project seja dela. O pacote traz só caminhos que começam pelo project. Todo ato e toda
   recusa ficam no [log](br-service/endpoints/logs.md#atos-de-implantação). Ver
   [implantar processadores](br-service/endpoints/processors-deploy.md). Pedido em `yc-platform-v3/br-service#7`; código em
-  `br-service@977a222`. Ainda sem deploy.
+  `br-service@063865b`. Ainda sem deploy.
 
 ## 1.150 — 2026-11-07
 

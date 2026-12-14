@@ -8578,9 +8578,8 @@ POST /br
 Cada operação mexe **só naquele project**. Os outros projects da organização, e os de outras organizações, não são
 tocados: dois publicadores podem dividir uma organização sem um apagar o trabalho do outro.
 
-> ⛔ **As URLs por organização foram desativadas.** `POST /processors/deploy/{org}` e
-> `POST /processors/rollback/{org}/{backupId}` trocavam a árvore inteira da organização. Hoje respondem `410`, com a
-> URL nova na mensagem, e não mudam nada.
+> ⛔ **Não há publicação por organização.** As URLs sem o `{project}`, que trocavam a árvore inteira da organização, foram
+> removidas (CHANGELOG 1.151). Quem as chamava passa a fazer um pedido por project.
 
 ### Variáveis de caminho
 
@@ -8800,7 +8799,6 @@ Corpo: `{ status, mensagem, tipo }`, com a lista indicada quando houver. Catálo
 | `404` | `NaoEncontrado` | o arquivo a remover, ou o backup, não existe |
 | `409` | `RotasSumiriam` | a mudança tiraria do ar rota que ninguém pediu para tirar: listas em `rotas` e `motivos`. **Já foi desfeita** |
 | `409` | `MudouDepois` · `BackupIncompleto` · `BackupDaOrganizacao` | ver [desfazer](#desfazer) |
-| `410` | `UrlDesativada` | URL antiga, por organização |
 | `500` | — | falha ao gravar ou trocar. A mudança não vale |
 | `503` | `ConferenciaIndisponivel` | não foi possível conferir o project. Tente de novo |
 | `503` | `ConfiguracaoAusente` | implantação não provisionada neste ambiente |
@@ -11940,11 +11938,11 @@ O usuário abre um relato novo.
 - **br-service: publicar processadores passa a ser por project, e nunca remove.** ⚠️ **Muda a URL.** Publicar é
   `POST /processors/deploy/{org}/{project}`, remover é `DELETE /processors/deploy/{org}/{project}/{rota}` e desfazer é
   `POST /processors/rollback/{org}/{project}/{backupId}`. As URLs por organização trocavam a árvore inteira dela, e um
-  publicador apagava os processadores do outro; passam a responder `410`. Passa a exigir `API_MASTER` ou `API_ENGINEER`
+  publicador apagava os processadores do outro; foram **removidas**. Passa a exigir `API_MASTER` ou `API_ENGINEER`
   na organização da URL, e que o project seja dela. O pacote traz só caminhos que começam pelo project. Todo ato e toda
   recusa ficam no [log](br-service/endpoints/logs.md#atos-de-implantação). Ver
   [implantar processadores](br-service/endpoints/processors-deploy.md). Pedido em `yc-platform-v3/br-service#7`; código em
-  `br-service@977a222`. Ainda sem deploy.
+  `br-service@063865b`. Ainda sem deploy.
 
 ## 1.122 — 2026-10-31
 
