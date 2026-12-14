@@ -61,7 +61,7 @@ Cria uma conta `/ua` e já a associa a um papel do dono, numa operação só. O 
 
 | Campo | Tipo | Obrig. | Significado |
 |---|---|---|---|
-| `account.username` | string | sim | Login. |
+| `account.username` | string | sim | Login: só minúsculas de `a` a `z` e dígitos, mínimo de 3. Outro caractere, inclusive maiúscula → `400`. |
 | `account.password` | string | sim | Senha, com as mesmas regras do [registro público](publico.md). |
 | `account.email` | string | sim | E-mail. |
 | `account.*` | — | não | Demais campos da conta externa (ver [ua-conta.md](ua-conta.md)). `account.status` é ignorado. |

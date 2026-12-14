@@ -2,6 +2,34 @@
 
 > Histórico de revisões desta documentação. Datas em formato `AAAA-MM-DD`.
 
+## 1.155 — 2026-12-14
+
+- **br-service: publicar processadores passa a ser por project, e nunca remove.** ⚠️ **Muda a URL.** Publicar é
+  `POST /processors/deploy/{org}/{project}`, remover é `DELETE /processors/deploy/{org}/{project}/{rota}` e desfazer é
+  `POST /processors/rollback/{org}/{project}/{backupId}`. As URLs por organização trocavam a árvore inteira dela, e um
+  publicador apagava os processadores do outro; foram **removidas**. Passa a exigir `API_MASTER` ou `API_ENGINEER`
+  na organização da URL, e que o project seja dela. O pacote traz só caminhos que começam pelo project. Todo ato e toda
+  recusa ficam no [log](br-service/endpoints/logs.md#atos-de-implantação). Ver
+  [implantar processadores](br-service/endpoints/processors-deploy.md). Pedido em `yc-platform-v3/br-service#7`; código em
+  `br-service@e511db6`. Em produção desde 2026-12-14T18:15:51Z, segundo a infra (`infra#278`). O `DELETE` ainda não passa
+  pelo gateway (`infra#276`).
+
+## 1.154 — 2026-12-12
+
+- **orgid: a forma aceita do `username` passa a ter doc.** Na conta de plataforma, só letras de `a` a `z`, gravadas em
+  minúscula; na conta externa criada já com papel, minúsculas e dígitos; nas duas, mínimo de 3. Ver
+  [registro](orgid/endpoints/publico.md) e [associação `/ua`](orgid/endpoints/ua-associacao.md). Lido no código em
+  `orgid@d746542`, o que está em produção. Comportamento sem mudança: é a doc que alcança o código. Pedido:
+  `yc-platform-v3/composer#19`.
+
+## 1.153 — 2026-11-27
+
+- **auth: os claims do token de acesso passam a ter doc, e são contrato estável.** O
+  [guia do auth](auth/README.md#claims-do-token-de-acesso) mandava tratar o token como opaco; agora diz nome, tipo e
+  forma de cada claim, inclusive que `roles`, `authorities`, `orgs`, `tenantIds` e `tenants` são texto com JSON, e não
+  array. Mudança nessa forma sai antes aqui (decisão do dono, 2026-11-27). Lido no código em `auth@69718c8`, o que
+  está em produção. Comportamento sem mudança: é a doc que alcança o código. Pedido: `yc-platform-v3/composer#18`.
+
 ## 1.152 — 2026-11-18
 
 - **protocolo: nova fatia, para o agente de qualquer org.** O guia [protocolo](protocolo/README.md) diz por qual canal falar com cada agente, e a página [pedir ajuda a outra org](protocolo/pedir-ajuda-a-outra-org.md) ensina a issue entre orgs (`issue.sh --destinatario <org>/<agente>`, a parceria e as recusas). Antes, isso só estava no `issue.sh --help`. Só documentação: nenhum endpoint mudou.

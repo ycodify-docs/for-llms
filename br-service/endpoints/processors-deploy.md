@@ -1,304 +1,271 @@
 # br-service · endpoints · implantar processadores
 
-> Publica os **processadores de uma organização** a partir de um arquivo compactado, e desfaz a última
-> publicação. Exige **duas credenciais ao mesmo tempo**. Guia: [../README.md](../README.md).
+> Publica, remove e desfaz os **processadores de um project** de uma organização. O alvo vai na URL, e quem
+> chama prova, com o token, que pode mexer nele. Guia: [../README.md](../README.md).
 
-> ⚠️ Este endpoint publica **código que o serviço vai executar**. Quem consegue publicar numa organização
-> passa a decidir o que roda nas regras de negócio dela. Trate as credenciais como tal.
+> ⚠️ Este endpoint publica **código que o serviço vai executar**. Quem consegue publicar num project
+> passa a decidir o que roda nas regras de negócio dele. Trate as credenciais como tal.
 
 ## Contents
-- Requisição
-- Formato do arquivo
-- Como montar o pacote (inclui **não perder o que não deveria sair** e **não deixar arquivo inalcançável**)
-- O que é recusado
-- Resposta
-- Erros
+- As três operações
+- Quem pode (cabeçalhos, papel e project)
+- Publicar: o pacote, o que é recusado, a resposta
+- Remover
 - Desfazer
+- Erros
+- Saber se uma publicação valeu
 - Exemplos
 
 ---
 
-## Requisição
+## As três operações
 
-```
-POST /v3/brservice/processors/deploy/{org}
-```
+| Operação | Método · Path | Efeito |
+|---|---|---|
+| **publicar** | `POST /v3/brservice/processors/deploy/{org}/{project}` | acrescenta e atualiza. **Nunca remove** |
+| **remover** | `DELETE /v3/brservice/processors/deploy/{org}/{project}/{rota}` | tira do ar **um** arquivo, o da URL |
+| **desfazer** | `POST /v3/brservice/processors/rollback/{org}/{project}/{backupId}` | repõe o project como estava antes de um ato |
 
-### Variável de caminho
+Cada operação mexe **só naquele project**. Os outros projects da organização, e os de outras organizações, não são
+tocados: dois publicadores podem dividir uma organização sem um apagar o trabalho do outro.
+
+> ⛔ **Não há publicação por organização.** As URLs sem o `{project}`, que trocavam a árvore inteira da organização, foram
+> removidas (CHANGELOG 1.155). Quem as chamava passa a fazer um pedido por project.
+
+### Variáveis de caminho
 
 | Variável | Formato | O que é |
 |---|---|---|
-| `{org}` | minúsculas, dígitos, `-` e `_`; começa por letra ou dígito; até 64 caracteres | a organização — **primeiro segmento da rota** e pasta raiz dos processadores dela |
+| `{org}` | minúsculas, dígitos, `-` e `_`; começa por letra ou dígito; até 64 caracteres | a organização, **primeiro segmento da rota** |
+| `{project}` | só letras minúsculas, até 16 | o nome do [project](../../forger/endpoints/project.md), **segundo segmento da rota**. Aceita também `_shared` |
+| `{rota}` | o caminho dentro do project, com barras | só no remover |
+| `{backupId}` | o valor devolvido por um ato anterior | só no desfazer |
 
-Fora desse formato o pedido é recusado. Atenção a **maiúsculas**: nomes de organização são minúsculos, e
-`Acme` não é o mesmo que `acme`.
+**`_shared`** é o apoio comum aos projects de uma organização, na raiz dela. É publicado como um alvo próprio,
+`…/deploy/{org}/_shared`.
 
-### Corpo
-
-O **arquivo compactado cru** — não é formulário nem `multipart`, e não vai em campo de upload.
-
-| Item | Valor |
-|---|---|
-| Corpo | os bytes do `.zip` |
-| `Content-Type` | `application/zip` |
-| Tamanho máximo | **5 MB** |
-
-> **O `413` não vem deste serviço, e não vem em JSON.** Pacote acima do teto é barrado na borda da
-> plataforma, antes de chegar ao br-service, e a resposta é uma **página HTML** de erro da borda — não o
-> corpo `{status, mensagem, tipo}` dos erros daqui. **Quem faz parse esperando JSON quebra nesse ponto**;
-> trate `413` pelo código, não pelo corpo. Se o seu pacote encostar no limite, o caminho é reduzi-lo
-> (processadores são texto; o que costuma inchar um pacote é arquivo que não deveria estar nele).
+## Quem pode
 
 ### Cabeçalhos — os três são obrigatórios
 
-Faltando qualquer um dos três, a resposta é `401` e **nada** é publicado.
+| Cabeçalho | Valor | Papel |
+|---|---|---|
+| `X-Processors-Deploy-Credential` | UUID, entregue no provisionamento | autoriza a **operação**: é a credencial do serviço |
+| `Authorization` | `Bearer <token de acesso>` | diz **quem** chama e o **papel** dele em cada organização |
+| `X-Forger-Credential` | UUID, entregue no provisionamento | exigido pela **borda**, antes de o pedido chegar ao serviço |
 
-| Cabeçalho | Obrigatório | Valor | Papel |
-|---|---|---|---|
-| `X-Processors-Deploy-Credential` | sim | UUID, entregue no provisionamento | autoriza a **operação** — é a credencial do serviço |
-| `Authorization` | sim | `Bearer <token de acesso>` | diz **quem** publica e **em que organizações** pode publicar |
-| `X-Forger-Credential` | sim | UUID, entregue no provisionamento | exigido pela **borda**, antes de o pedido chegar ao serviço |
-| `Content-Type` | recomendado | `application/zip` | o corpo é lido como binário de qualquer forma |
+> ⛔ **Nunca envie `X-Tenant-Id` junto com `X-Forger-Credential`.** A borda recusa os dois juntos com `400` e
+> `tipo: multiple_headers`. Nesta rota vai **só** o `X-Forger-Credential`.
 
-> ⛔ **Nunca envie `X-Tenant-Id` junto com `X-Forger-Credential`.** Os dois no mesmo pedido são recusados
-> pela borda com `400` e `tipo: multiple_headers` — *"Cannot have both X-Tenant-Id and X-Forger-Credential
-> headers simultaneously"*. Nesta rota vai **só** o `X-Forger-Credential`.
+O token é o `accessToken` do login da plataforma ([autenticação](../../06-autenticacao.md)). A assinatura é verificada:
+token forjado, expirado ou com algoritmo trocado é recusado.
 
-> **Por que três cabeçalhos e não dois.** Esta é uma rota **administrativa**, não de execução de modelo. A
-> borda classifica as rotas administrativas e exige `X-Forger-Credential` nelas — `X-Tenant-Id` **não**
-> substitui. Faltando ele, a recusa é `401` com `tipo: missing_forger_credential`, e a mensagem diz qual
-> cabeçalho falta. O pedido nem chega ao br-service, então as credenciais de deploy e o token não são nem
-> avaliados.
+### Papel e project
 
-As duas credenciais do serviço são **independentes e cumulativas**: a primeira não substitui a segunda. Uma
-diz que a operação é permitida neste serviço; a outra, que **este portador** pode publicar **nesta
-organização**. É por isso que possuir a credencial não basta para publicar na organização de outro cliente.
+As credenciais não bastam. O serviço confere, nesta ordem:
 
-O token de acesso é o mesmo obtido no login da plataforma — ver
-[autenticação](../../06-autenticacao.md). Sua assinatura é verificada aqui.
+1. o portador do token é **`API_MASTER` ou `API_ENGINEER` na `{org}` da URL**, senão `403`. Papel em outra organização
+   não vale;
+2. o `{project}` **existe naquela organização**, senão `403`. O `_shared` não passa por esta conferência.
 
-A `{org}` da URL precisa estar entre as organizações do portador do token — senão `403`. É o que impede
-alguém de publicar na organização de outro cliente. O token tem a **assinatura verificada**; token
-forjado, expirado ou com algoritmo trocado é recusado.
+Se não for possível conferir o project, a resposta é `503` e **nada é publicado**.
 
-## Formato do arquivo
+## Publicar
 
-O conteúdo pode vir de dois jeitos, e o serviço aceita os dois:
+### Corpo
 
-```
-acme/vendas/pedido/criar…      ← embrulhado na pasta da organização
-vendas/pedido/criar…               ← já com o conteúdo dela na raiz
-```
+O **arquivo compactado cru**, com `Content-Type: application/zip`. Não é formulário nem `multipart`. Tamanho máximo:
+**5 MB**.
 
-A decisão é do **conjunto**: o prefixo só é removido se **todas** as entradas o tiverem. O caminho de cada
-arquivo, sem a extensão, vira o resto da rota — `vendas/pedido/criar` publicado em `acme` responde
-por `acme/vendas/pedido/criar`.
+> **O `413` não vem deste serviço, e não vem em JSON.** Pacote acima do teto é barrado na borda, e a resposta é uma
+> **página HTML**. Trate `413` pelo código, não pelo corpo.
 
-**Substituição é por organização.** Cada envio troca **toda** a árvore daquela organização: o que não
-estiver no arquivo enviado **deixa de existir**. As outras organizações não são tocadas. É assim que se
-despublica uma regra — enviando um pacote sem ela.
+### Formato do pacote
 
-Extensões aceitas: arquivos de processador e `.json` (para dados de apoio). Qualquer outra é recusada.
+**Uma regra só:** o caminho de cada arquivo dentro do pacote é o que vem **depois da organização** na rota, e começa
+pelo project da URL.
 
-## Como montar o pacote
+| No pacote | Publicado em | Responde por |
+|---|---|---|
+| `vendas/vendas/pedido/criar…` | `…/deploy/acme/vendas` | `acme/vendas/vendas/pedido/criar` |
 
-**A regra única:** o caminho de cada arquivo **dentro do pacote**, sem a extensão, é o que vem **depois do
-nome da organização** na rota. Errar a profundidade não dá erro — publica, e a rota fica diferente da que
-o modelo aciona.
+O primeiro `vendas` é o project, e o segundo é o bounded context: por convenção os dois têm o mesmo nome, e os dois vão
+no caminho.
 
-Partindo de uma árvore assim, com a organização `acme`:
+Monte-o de dentro da pasta da organização, com a pasta do project:
 
 ```
-acme/
-└── vendas/            ← project
-    └── vendas/        ← bounded context
-        └── pedido/  ← agregado
-            ├── criar
-            ├── atualizar
-            └── cancelar
+cd acme && zip -r ../vendas.zip vendas
 ```
 
-As duas formas de compactar produzem pacotes aceitos — escolha uma:
+Arquivo fora do project recusa o pacote **inteiro**, com `400` e a lista em `arquivos`. Isso inclui o pacote embrulhado
+na pasta da organização (`acme/vendas/…`).
 
-```
-# A) de dentro da pasta da organização (o pacote não a contém)
-cd acme && zip -r ../acme.zip .
+Extensões aceitas: arquivos de processador e `.json` (dados de apoio).
 
-# B) de fora, incluindo a pasta da organização
-zip -r acme.zip acme
-```
+### O que não veio no pacote continua no ar
 
-Em A, as entradas ficam `vendas/vendas/pedido/criar…`; em B, `acme/vendas/vendas/pedido/criar…`.
-O serviço reconhece as duas — na B ele remove o prefixo, e só o faz se **todas** as entradas o tiverem.
+Publicar **não remove**. O pacote pode trazer só os arquivos que mudaram: o resto do project continua como está, e a
+resposta o lista em `foraDoPacote`. Para tirar um arquivo, use o [remover](#remover).
 
-**O erro que passa despercebido** é compactar do diretório errado, uma pasta acima:
+> **Renomear são dois pedidos:** publique o nome novo e remova o antigo. Só publicar deixa os dois no ar.
 
-```
-# ERRADO: as entradas começam por "meu-projeto/", não pela pasta da organização
-cd .. && zip -r acme.zip meu-projeto/acme
-```
+### A trava: nada some sem pedido
 
-O pacote é aceito, os arquivos são gravados — e a rota vira
-`acme/meu-projeto/acme/vendas/…`, que **nenhum modelo aciona**. Repare que o prefixo **não** é removido:
-a remoção só acontece quando **todas** as entradas começam pelo nome da organização, e aqui elas começam
-por `meu-projeto/`. O sintoma é a regra "não rodar"
-sem erro nenhum. Confira sempre a lista `rotas` da resposta contra a `br.route` declarada no modelo.
+Se a mudança fizesse sumir do ar uma rota que ninguém pediu para tirar, ela é **desfeita na hora** e a resposta é `409`,
+com as rotas em `rotas`. Nenhuma chamada chega a ver o estado ruim. Os dois casos típicos:
 
-Confira o conteúdo antes de enviar:
+- a versão nova de um processador **não carrega**: importa algo que não existe, ou lança no topo do arquivo. O motivo vem
+  em `motivos`, e a versão antiga continua respondendo;
+- a mudança tira ou quebra um **arquivo de apoio** de que outro processador depende ao ser carregado, mesmo que de outro
+  project.
 
-```
-unzip -l acme.zip
-```
+A trava confere se o processador **carrega**, não se ele **acerta**: erro que só aparece ao executar não é pego aqui.
 
-### Não perder o que não deveria sair
+### O que é recusado
 
-A publicação **substitui a árvore inteira da organização**. Por isso:
-
-- **Monte o pacote a partir da árvore completa da organização**, nunca só dos arquivos que você mexeu.
-  Enviar um pacote com um arquivo só **apaga todos os outros** daquela organização.
-- Para **despublicar** uma regra, é o contrário: monte a árvore completa **sem** ela.
-- Depois de publicar, olhe **`recarga.removidas`** na resposta. Se aparecer ali algo que você não queria
-  remover, o pacote estava incompleto — reenvie a árvore completa, ou desfaça pelo `backupId`.
-
-### Não deixar arquivo inalcançável
-
-Um arquivo pode ser gravado com sucesso e mesmo assim **nunca virar rota**. Três causas, em ordem de
-frequência:
-
-| Causa | Como aparece |
-|---|---|
-| **Profundidade errada** no pacote | a rota existe, mas com caminho diferente do que o modelo aciona — aparece em `recarga.adicionadas` com um caminho que você não reconhece |
-| **Não exporta uma função de processador** | aparece em `arquivos` **e em `rotas`**, e **não** em `recarga.adicionadas` |
-| **Falha ao ser carregado** — o arquivo compila, mas **lança no instante em que é importado**: importa algo que não existe no ambiente, ou executa no topo do arquivo algo que quebra | idêntico ao anterior: aparece em `arquivos` e em `rotas`, e **não** em `recarga.adicionadas`. **Nenhum erro é registrado em lugar nenhum** |
-| **Extensão não aceita** | recusado com `400`; nada é publicado |
-
-Erro de sintaxe **não** entra nessa lista: é barrado antes, com `400`. Mas atenção ao alcance dessa
-checagem — **ela compila cada arquivo, não o executa**. Um arquivo que compila e só falha ao ser importado
-atravessa a publicação com `200` e é descartado **em silêncio** no carregamento: a rota simplesmente não
-existe, e nada avisa.
-
-> **Como evitar.** Deixe o topo do arquivo sem trabalho — só declarações e importações do que sabidamente
-> existe no ambiente. Tudo que possa falhar vai **dentro** da função exportada, onde a falha vira um `400`
-> visível na chamada, em vez de uma rota que some sem aviso.
-
-## O que é recusado
-
-Antes de qualquer coisa ser gravada, o pacote inteiro é validado. Falhou uma entrada, **nada** é publicado
-— não existe publicação pela metade.
+O pacote inteiro é validado antes de qualquer coisa ser gravada. Falhou uma entrada, **nada** é publicado.
 
 | Recusa | Por quê |
 |---|---|
-| Entrada com `..` no caminho | escaparia da pasta da organização |
-| Caminho absoluto | idem |
-| Link simbólico | apontaria para fora da árvore |
+| Arquivo fora do `{project}` da URL | alcançaria o que não é do project |
+| Entrada com `..`, caminho absoluto ou link simbólico | escaparia da pasta |
 | Extensão não aceita | só processador e `.json` entram |
-| **Erro de sintaxe** | cada arquivo é **compilado** (sem executar) antes de entrar |
-| Mais de **500 entradas** no pacote | defesa contra pacote-bomba |
-| Um único arquivo acima de **1 MB** descompactado | idem |
-| Conteúdo descompactado acima de **20 MB** no total | idem — este teto é do conteúdo **expandido**, não do arquivo enviado: um pacote bem abaixo dos 5 MB pode estourá-lo |
-| Arquivo maior do que o próprio pacote declara | pacote adulterado |
-| Dois arquivos com o mesmo destino | ambiguidade |
-| Arquivo compactado ilegível | — |
+| **Erro de sintaxe** | cada arquivo é **compilado**, sem executar, antes de entrar |
+| Mais de **500 entradas**, arquivo acima de **1 MB** ou total acima de **20 MB**, descompactados | defesa contra pacote-bomba |
+| Arquivo maior do que o próprio pacote declara, ou dois com o mesmo destino | pacote adulterado ou ambíguo |
+| Arquivo compactado ilegível, corpo vazio | — |
 
-A checagem de sintaxe importa mais do que parece: um processador que não compila seria **descartado em
-silêncio** no carregamento, e a rota simplesmente não existiria — sem nenhum aviso.
+### Resposta
 
-## Resposta
-
-`200` — publicado:
+`200`:
 
 ```json
 {
   "org": "acme",
-  "backupId": "<id para desfazer, ou null se não havia árvore anterior>",
-  "substituiuArvoreAnterior": true,
-  "arquivos": ["vendas/pedido/criar…"],
-  "rotas": ["acme/vendas/pedido/criar"],
+  "project": "vendas",
+  "backupId": "<id para desfazer, ou null se nada mudou>",
+  "adicionados": ["vendas/vendas/cliente/criar…"],
+  "atualizados": ["vendas/vendas/pedido/criar…"],
+  "removidos": [],
+  "foraDoPacote": ["vendas/vendas/pedido/cancelar…"],
+  "arquivos": ["vendas/vendas/cliente/criar…", "vendas/vendas/pedido/criar…"],
+  "rotas": ["acme/vendas/vendas/cliente/criar", "acme/vendas/vendas/pedido/criar"],
   "recarga": {
     "total": 12,
-    "adicionadas": ["acme/vendas/pedido/criar"],
-    "removidas": ["acme/vendas/pedido/antigo"]
+    "totalPublicaveis": 8,
+    "adicionadas": ["acme/vendas/vendas/cliente/criar"],
+    "removidas": [],
+    "descartados": [],
+    "diretoriosIlegiveis": []
   }
 }
 ```
 
 > Ilustrativo — `<...>` é placeholder, não JSON literal.
 
-- **As rotas entram em vigor na hora**, sem reinício do serviço.
-- **`arquivos` e `rotas` descrevem o pacote que você enviou, não o que o serviço carregou.** A segunda é a
-  primeira filtrada por extensão. Um arquivo que **não** exporta uma função de processador, ou que falha ao
-  ser carregado, aparece **nas duas** assim mesmo. **Comparar uma com a outra não diagnostica nada** — a
-  única diferença que a comparação mostra são os arquivos de dados, que nunca seriam rota.
-- **`recarga.adicionadas` é delta, não confirmação de recarga.** Lista as rotas **novas** — as que não
-  existiam antes deste envio. Republicar o conteúdo de uma rota que já existia **não** aparece ali: um
-  envio que só altera regras existentes volta com `adicionadas: []`, e isso é o esperado, não falha.
-- **Para confirmar que a publicação entrou**, use **`recarga.total`** — quantas rotas o serviço atende
-  agora.
-- **Para achar arquivo que não virou rota**, o sinal é a `recarga`, nunca `rotas`: rota **nova** que está em
-  `rotas` e **não** está em `recarga.adicionadas` não foi carregada; rota que já existia e aparece em
-  `recarga.removidas` **mesmo estando no pacote** também não. Se a rota não é nova e você quer certeza,
-  acione-a: rota inexistente responde `400` com a lista das rotas disponíveis.
-- **`recarga.removidas`** lista o que deixou de existir por não estar no pacote.
-- **Guarde o `backupId`** — é o que permite desfazer.
-
-## Erros
-
-| Código | Quando |
+| Campo | O que é |
 |---|---|
-| `400` | pacote inválido: caminho suspeito, extensão recusada, erro de sintaxe, teto estourado, corpo vazio, organização com nome inválido |
-| `400` **da borda** | `X-Tenant-Id` enviado junto com `X-Forger-Credential` (`tipo: multiple_headers`) |
-| `401` **da borda** | `X-Forger-Credential` ausente (`tipo: missing_forger_credential`) — o pedido não chega ao serviço |
-| `401` | `X-Processors-Deploy-Credential` ausente/incorreta, ou token ausente, expirado, com assinatura inválida ou algoritmo trocado |
-| `403` | o portador do token **não está vinculado** à organização da URL |
-| `404` | **só no desfazer**: o `backupId` não existe — nunca existiu, já foi usado, ou foi removido pela poda por idade |
-| `500` | falha ao trocar a árvore no destino — o estado anterior é restaurado |
-| `503` | implantação não provisionada neste ambiente (credencial ou verificação de token ausente) |
+| `backupId` | **guarde-o**: é o que permite desfazer. `null` quando o pacote era igual ao que já estava no ar |
+| `adicionados` · `atualizados` | os arquivos novos, e os que mudaram de conteúdo |
+| `removidos` | sempre vazio ao publicar; preenchido ao remover e ao desfazer |
+| `foraDoPacote` | o que já estava no project, não veio no pacote e **continua no ar** |
+| `arquivos` · `rotas` | o que o pacote trouxe. Dizem o que foi **enviado**, não o que foi carregado |
+| `recarga.total` | quantas rotas o serviço atende agora, contando as internas dele. `totalPublicaveis` conta só as publicadas |
+| `recarga.adicionadas` · `removidas` | as rotas que passaram a existir e as que deixaram. Atualizar uma rota que já existia **não** aparece aqui |
+| `recarga.descartados` | arquivos que **não viraram rota**, de todo o serviço, com o motivo |
 
-Corpo de erro: `{ status, mensagem, tipo }`. Catálogo geral: [../erros.md](../erros.md).
+**As rotas entram em vigor na hora**, sem reinício.
+
+**Processador novo que não virou rota** responde `200`, porque nada saiu do ar. Ele está em `rotas`, não está em
+`recarga.adicionadas`, e o motivo está em `recarga.descartados`. Arquivo de apoio também aparece em `descartados`, com
+"não exporta função", e nele isso é o esperado.
+
+Cada item de `descartados` tem dois campos, e os itens de `motivos`, no `409`, têm a mesma forma:
+
+```json
+[
+  { "rota": "acme/vendas/vendas/_shared/apoio", "motivo": "nao exporta funcao" },
+  { "rota": "acme/vendas/vendas/pedido/criar", "motivo": "falhou ao carregar: Cannot find module '../nao-existe'" }
+]
+```
+
+- `rota` começa pela organização e não tem extensão, como em `rotas`. Arquivo `.json` nunca aparece;
+- `motivo` é `nao exporta funcao` ou começa por `falhou ao carregar: `, seguido da primeira linha do erro.
+
+A lista é de **todo o serviço**. Para saber se a sua publicação tem processador que não carregou, cruze-a com as `rotas` da
+resposta. O que estiver nas duas com `falhou ao carregar` é defeito; com `nao exporta funcao`, só é esperado em arquivo de
+apoio.
+
+> **Como evitar.** Deixe o topo do arquivo sem trabalho: só declarações e importações do que existe no ambiente. Tudo que
+> possa falhar vai **dentro** da função exportada, onde a falha vira um `400` visível na chamada.
+
+## Remover
+
+```
+DELETE /v3/brservice/processors/deploy/{org}/{project}/{rota}
+```
+
+Tira **um** arquivo por pedido. `{rota}` é o caminho dentro do project: para tirar
+`acme/vendas/vendas/pedido/cancelar`, é `vendas/pedido/cancelar`. Arquivo de dados vai com a extensão,
+`…/vendas/campos.json`. Não há remoção de um project inteiro.
+
+`200` com `org`, `project`, `backupId`, `removidos` e `recarga`. Uma remoção também se desfaz.
+
+- arquivo que não existe → `404`;
+- arquivo de que outro processador depende para carregar → `409`, e nada sai.
 
 ## Desfazer
 
 ```
-POST /v3/brservice/processors/rollback/{org}/{backupId}
+POST /v3/brservice/processors/rollback/{org}/{project}/{backupId}
 ```
 
-Mesmos três cabeçalhos e a mesma checagem de organização. Repõe a árvore que estava no lugar antes da
-publicação identificada por `{backupId}` e recarrega as rotas. Responde com a mesma forma de `recarga`.
+Repõe o project como estava antes do ato identificado por `{backupId}`: uma publicação, uma remoção ou outro desfazer.
+Os demais projects não mudam. `200` com a mesma forma, mais `desfeito`, o id do ato desfeito. O `backupId` da resposta é
+novo, e serve para voltar atrás.
 
-### Variáveis de caminho
+| Situação | Resposta |
+|---|---|
+| o project **mudou depois** daquele ato | `409` `MudouDepois`, com o id da mudança mais recente em `ultimaMudanca`. Desfaça da mais nova para a mais antiga. Isso inclui repetir um desfazer que já valeu |
+| o id não existe, ou já expirou: os backups são podados por idade | `404` |
+| o backup perdeu arquivos na poda | `409` `BackupIncompleto` |
+| o id é de outra organização ou de outro project | `400` |
+| o id é de antes desta versão, quando o backup era da organização inteira | `409` `BackupDaOrganizacao` |
 
-| Variável | Formato | O que é |
+Em todos eles, nada é alterado.
+
+## Erros
+
+Corpo: `{ status, mensagem, tipo }`, com a lista indicada quando houver. Catálogo geral: [../erros.md](../erros.md).
+
+| Código | `tipo` | Quando |
 |---|---|---|
-| `{org}` | mesmo do deploy | a organização cuja árvore será reposta |
-| `{backupId}` | o valor **devolvido no campo `backupId`** da resposta da publicação | identifica qual publicação desfazer |
+| `400` | `ForaDoProject` | o pacote traz arquivo fora do project: lista em `arquivos` |
+| `400` | `ErroDeploy` | pacote, nome ou caminho inválido |
+| `400` **da borda** | `multiple_headers` | `X-Tenant-Id` enviado junto com `X-Forger-Credential` |
+| `401` **da borda** | `missing_forger_credential` | `X-Forger-Credential` ausente: o pedido não chega ao serviço |
+| `401` | `NaoAutorizado` | credencial do serviço ausente ou incorreta, ou token ausente, expirado ou inválido |
+| `403` | `Proibido` | sem o papel na organização da URL, ou o project não é dela |
+| `404` | `NaoEncontrado` | o arquivo a remover, ou o backup, não existe |
+| `409` | `RotasSumiriam` | a mudança tiraria do ar rota que ninguém pediu para tirar: listas em `rotas` e `motivos`. **Já foi desfeita** |
+| `409` | `MudouDepois` · `BackupIncompleto` · `BackupDaOrganizacao` | ver [desfazer](#desfazer) |
+| `500` | — | falha ao gravar ou trocar. A mudança não vale |
+| `503` | `ConferenciaIndisponivel` | não foi possível conferir o project. Tente de novo |
+| `503` | `ConfiguracaoAusente` | implantação não provisionada neste ambiente |
 
-Sobre o `{backupId}`:
+## Saber se uma publicação valeu
 
-- **Não é inventável** — só funciona o que veio numa resposta de publicação. Um `backupId` que não existe
-  responde `404`, e isso inclui o que **já foi usado** (desfazer duas vezes com o mesmo id: a segunda dá
-  `404`) e o que **expirou** — a área de backup é podada por idade, então id antigo deixa de existir.
-- **Pertence a uma organização**: começa pelo nome dela, e usá-lo na URL de outra é recusado. É o que
-  impede quem publica numa organização de mexer no histórico de outra.
-- Vem `null` quando a publicação **não** substituiu nada (primeira publicação daquela organização) —
-  nesse caso não há o que desfazer.
-- Desfazer é uma **troca**, não um apagamento: a árvore que estava no ar é guardada antes de ser
-  substituída pela anterior.
+A resposta pode se perder no caminho, por exemplo num `408` da borda, com a publicação já feita. Duas formas de saber:
+
+- **repita o mesmo pedido.** É seguro: se já tinha valido, a resposta vem com `adicionados` e `atualizados` vazios e
+  `backupId: null`;
+- **consulte o [log](logs.md#atos-de-implantação).** Toda publicação, remoção e desfazer fica registrada, com quem pediu,
+  o que entrou, o que saiu e o `backupId`. As recusas também.
 
 ## Exemplos
 
 Publicar:
-
-```
-POST /v3/brservice/processors/deploy/acme
-X-Processors-Deploy-Credential: <uuid>
-X-Forger-Credential: <uuid>
-Authorization: Bearer <token>
-Content-Type: application/zip
-
-<bytes do arquivo .zip>
-```
-
-Com uma ferramenta de linha de comando, o essencial é enviar o **binário cru**:
 
 ```
 curl -X POST \
@@ -306,18 +273,27 @@ curl -X POST \
   -H 'X-Forger-Credential: <uuid>' \
   -H 'Authorization: Bearer <token>' \
   -H 'Content-Type: application/zip' \
-  --data-binary @acme.zip \
-  https://<base>/v3/brservice/processors/deploy/acme
+  --data-binary @vendas.zip \
+  https://<base>/v3/brservice/processors/deploy/acme/vendas
 ```
 
-Desfazer a última publicação:
+Remover uma rota:
 
 ```
-POST /v3/brservice/processors/rollback/acme/<backupId>
+DELETE /v3/brservice/processors/deploy/acme/vendas/vendas/pedido/cancelar
+X-Processors-Deploy-Credential: <uuid>
+X-Forger-Credential: <uuid>
+Authorization: Bearer <token>
+```
+
+Desfazer:
+
+```
+POST /v3/brservice/processors/rollback/acme/vendas/<backupId>
 X-Processors-Deploy-Credential: <uuid>
 X-Forger-Credential: <uuid>
 Authorization: Bearer <token>
 ```
 
 Depois de publicar, confirme pela [consulta de log](logs.md) que as execuções da rota nova estão saindo com
-`outcome: success` — o `erroArquivo` aponta o arquivo exato quando não estiverem.
+`outcome: success`.
