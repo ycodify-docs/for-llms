@@ -53,7 +53,7 @@ Cria a **conta** (estado inicial **pendente**) **e** a **organização**, vincul
 
 | Campo | Tipo | Obrig. | Significado |
 |---|---|---|---|
-| `account.username` | string | sim | Login da conta. |
+| `account.username` | string | sim | Login da conta: só letras de `a` a `z`, sem acento, mínimo de 3. Maiúscula é aceita e gravada em minúscula. Dígito, espaço ou pontuação → `400`. |
 | `account.password` | string | sim | Senha. |
 | `account.email` | string | sim | E-mail. |
 | `account.name` | string | não | Nome. |
@@ -75,7 +75,7 @@ Cria uma conta **externa** e a associa a um **papel**.
 
 | Campo | Tipo | Obrig. | Significado |
 |---|---|---|---|
-| `account.username` | string | sim | Login. |
+| `account.username` | string | sim | Login: só minúsculas de `a` a `z` e dígitos, mínimo de 3. Outro caractere, inclusive maiúscula → `400`. |
 | `account.password` | string | sim | Senha. |
 | `account.email` | string | sim | E-mail. |
 | `account.*` | — | não | Demais campos da conta externa (ver [ua-conta.md](ua-conta.md)). |

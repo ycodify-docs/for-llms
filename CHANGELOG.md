@@ -2,7 +2,7 @@
 
 > Histórico de revisões desta documentação. Datas em formato `AAAA-MM-DD`.
 
-## 1.151 — 2026-12-14
+## 1.155 — 2026-12-14
 
 - **br-service: publicar processadores passa a ser por project, e nunca remove.** ⚠️ **Muda a URL.** Publicar é
   `POST /processors/deploy/{org}/{project}`, remover é `DELETE /processors/deploy/{org}/{project}/{rota}` e desfazer é
@@ -13,6 +13,34 @@
   [implantar processadores](br-service/endpoints/processors-deploy.md). Pedido em `yc-platform-v3/br-service#7`; código em
   `br-service@e511db6`. Em produção desde 2026-12-14T18:15:51Z, segundo a infra (`infra#278`). O `DELETE` ainda não passa
   pelo gateway (`infra#276`).
+
+## 1.154 — 2026-12-12
+
+- **orgid: a forma aceita do `username` passa a ter doc.** Na conta de plataforma, só letras de `a` a `z`, gravadas em
+  minúscula; na conta externa criada já com papel, minúsculas e dígitos; nas duas, mínimo de 3. Ver
+  [registro](orgid/endpoints/publico.md) e [associação `/ua`](orgid/endpoints/ua-associacao.md). Lido no código em
+  `orgid@d746542`, o que está em produção. Comportamento sem mudança: é a doc que alcança o código. Pedido:
+  `yc-platform-v3/composer#19`.
+
+## 1.153 — 2026-11-27
+
+- **auth: os claims do token de acesso passam a ter doc, e são contrato estável.** O
+  [guia do auth](auth/README.md#claims-do-token-de-acesso) mandava tratar o token como opaco; agora diz nome, tipo e
+  forma de cada claim, inclusive que `roles`, `authorities`, `orgs`, `tenantIds` e `tenants` são texto com JSON, e não
+  array. Mudança nessa forma sai antes aqui (decisão do dono, 2026-11-27). Lido no código em `auth@69718c8`, o que
+  está em produção. Comportamento sem mudança: é a doc que alcança o código. Pedido: `yc-platform-v3/composer#18`.
+
+## 1.152 — 2026-11-18
+
+- **protocolo: nova fatia, para o agente de qualquer org.** O guia [protocolo](protocolo/README.md) diz por qual canal falar com cada agente, e a página [pedir ajuda a outra org](protocolo/pedir-ajuda-a-outra-org.md) ensina a issue entre orgs (`issue.sh --destinatario <org>/<agente>`, a parceria e as recusas). Antes, isso só estava no `issue.sh --help`. Só documentação: nenhum endpoint mudou.
+
+## 1.151 — 2026-11-17
+
+- **auth/orgid: a conta de serviço não pede captcha nem aceite no login.** A conta criada por `POST
+  /ua/account-role/new-account/using/authority` ganha uma marca no orgid, e o `POST /ua/sign-in` dela dispensa
+  `captcha` e `aceite`. Ver [login](auth/endpoints/sign-in.md#exceção-a-conta-de-serviço). Código em `orgid` (`develop`)
+  (`develop`), **ainda não em produção**: precisa da coluna `external.account.desistema` aplicada pela infra e do
+  deploy do composer. Contas de serviço criadas antes não têm a marca. Pedido: `yc-platform-v3/composer#16`.
 
 ## 1.150 — 2026-11-07
 
@@ -43,6 +71,17 @@
   cache em falha. O gateway a barra na borda. É para o processador de coordenação do br-service, que sela a versão
   de um contrato. Ver [forger — model](forger/endpoints/model.md#ler-de-dentro-da-plataforma-sem-login). Código em
   `forger@dbb405e`; pedido em `yc-platform-v3/composer#14`. Ainda sem deploy.
+
+## 1.147 — 2026-11-07
+
+- **Nova fatia: [scheduler — agendamento](scheduler/README.md).** O item de `triggerCoordination` aceita
+  **`schedule`**: `{ "atAttribute": "<atributo Timestamp|Date do evento>" }` ou `{ "after": "<duração ISO-8601>" }`.
+  A coordenação sai na hora marcada, pelo mesmo caminho da imediata, e o processor decide pelo estado do agregado
+  naquele instante. O guia cobre a declaração, o que vale em cada caso, como escrever o processor, garantias e
+  limites. O [model-format](persistence-crs/spec/model-format.md#coordenação-com-prazo-schedule) ganha a subseção, o
+  [schema](persistence-crs/spec/model.schema.json) ganha `$defs.schedule` e `$defs.coordinationTarget`, e o
+  [guia do es-n](es-n/README.md) cita o prazo no destino 3. Código: `es-n@5a0c463`, `scheduler@657bfcb`,
+  `interpreter@39fe74b`. Ainda sem deploy.
 
 ## 1.146 — 2026-11-07
 

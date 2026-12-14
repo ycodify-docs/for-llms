@@ -30,7 +30,7 @@ Cada operação mexe **só naquele project**. Os outros projects da organizaçã
 tocados: dois publicadores podem dividir uma organização sem um apagar o trabalho do outro.
 
 > ⛔ **Não há publicação por organização.** As URLs sem o `{project}`, que trocavam a árvore inteira da organização, foram
-> removidas (CHANGELOG 1.151). Quem as chamava passa a fazer um pedido por project.
+> removidas (CHANGELOG 1.155). Quem as chamava passa a fazer um pedido por project.
 
 ### Variáveis de caminho
 

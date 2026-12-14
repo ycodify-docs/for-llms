@@ -61,6 +61,9 @@
 - [acionar processamento](es-n/endpoints/processar-eventos.md) · [Erros](es-n/erros.md) · [Exemplos](es-n/exemplos.md)
 - [Assinatura externa de eventos](es-n/endpoints/assinaturas.md): feed por cursor para quem está fora da plataforma — declarada no modelo; leitura, cursor, erros.
 
+## scheduler (agendamento) — coordenação com prazo
+- [Guia](scheduler/README.md): **`schedule`** no item de `triggerCoordination` — a coordenação sai numa data marcada (`atAttribute`) ou depois de um intervalo (`after`); o que vale em cada caso, como escrever o processor que decide na hora, garantias e limites. **Interno, sem endpoint público:** declara-se no modelo.
+
 ## br-service (regras e coordenação)
 - [Guia](br-service/README.md): porta de entrada por pergunta, posição no fluxo, forma canônica da rota, índice de endpoints.
 - [Os três contextos de invocação](br-service/contextos.md): o que chega, quantos argumentos, o que devolver e o que falha em cada um — e por que o envelope `processedData` é obrigatório no assíncrono e proibido no síncrono.
@@ -96,6 +99,10 @@
 ## monitor (relatos de suporte) — atendimento aos usuários da aplicação
 - [Guia](monitor/README.md): quem grava (um serviço chamador com credencial própria: o BFF, o KORC) e quem atende (a equipe, pela tela do monitor); o que muda com mais de um chamador; estados do relato, não lido, o que o servidor faz com o texto e o diagnóstico, retenção contada do fechamento, e como a organização do relator decide quem o vê.
 - [endpoints de relato](monitor/endpoints/relatos.md) · [Erros](monitor/erros.md) · [Exemplos](monitor/exemplos.md)
+
+## protocolo — como os agentes falam entre si (issues, mensagens, federação)
+- [Guia](protocolo/README.md): por qual canal falar com cada agente (mensagem só dentro da org; issue para pedido), e o que nunca fazer.
+- [Pedir ajuda a outra org](protocolo/pedir-ajuda-a-outra-org.md): abrir a issue entre orgs com `issue.sh --destinatario <org>/<agente>`, o que cada recusa quer dizer, o que acompanhar depois e como a org de destino autoriza (parceria).
 
 ## Exemplos
 - [Modelos de domínio](examples/README.md): 6 modelos `.model.json` (1 curado + 5 reais sanitizados), com fluxo ponta a ponta.

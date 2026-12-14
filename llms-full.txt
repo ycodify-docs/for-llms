@@ -681,6 +681,8 @@ Para filtrar por data numa consulta:
     ```jsonc
     { "name": "<alvo>", "targetTenantId": "<tenant-id destino>", "br": { "route": "<rota>" } }
     ```
+    O item de `triggerCoordination` aceita também **`schedule`**, o prazo do despacho — ver
+    [Coordenação com prazo](#coordenação-com-prazo-schedule).
   - Listas **vazias** = sem despacho extra (só a projeção do próprio contexto).
 
 ### Por onde a identidade passa na coordenação
@@ -760,6 +762,28 @@ identidade que atravessou a saga.
 
 > Declarar `triggerProjection`/`triggerCoordination` **não cria filas** — apenas roteia o despacho pelos
 > canais universais do es-n. Ver [arquitetura — de onde vêm as filas](../../01-arquitetura.md#origem-das-filas).
+
+### Coordenação com prazo (`schedule`)
+
+Por padrão a coordenação sai logo depois que o evento é gravado. Com `schedule`, ela sai **numa data marcada** — o
+vencimento de um contrato, o lembrete trinta dias depois de um cadastro — sem que ninguém abra o agregado e sem conta
+de serviço:
+
+```jsonc
+"triggerCoordination": [ {
+  "name": "expirarcontrato",
+  "targetTenantId": "<tenant-id>",
+  "br": { "route": "<rota do processor que decide>" },
+  "schedule": { "atAttribute": "expiraem" }      // ou: "schedule": { "after": "P30D" }
+} ]
+```
+
+- **`atAttribute`** — o nome de um atributo do evento cujo valor é o instante (`Timestamp` ou `Date`).
+- **`after`** — uma duração ISO-8601 (`PT2H`, `P30D`) contada do carimbo do evento (`whenAttribute`).
+
+Na hora marcada a mensagem segue o caminho de sempre: o processor recebe o **estado do agregado lido naquele
+instante** e decide — devolve `targetCommand` ou não devolve nada. O guia completo, com o que acontece em cada caso e
+como escrever o processor: [scheduler — agendamento](../../scheduler/README.md).
 
 ## Estados e transições
 
@@ -2269,10 +2293,53 @@ Resposta de sucesso (`200`):
   "roles": ["..."], "mcpSessionId": "<uuid da sessão>" }
 ```
 
-O **token de acesso** (`accessToken`) é o que vai em `Authorization: Bearer <token>`. Ele embute, como atributos
-(claims): **usuário**, **papéis**, **organizações** e **tenants** (`tenantId`s + descritores). É de
-**curta duração** — renove pelo endpoint de renovação. (A plataforma também usa um token de renovação
-de duração maior, internamente.) Trate o token como **opaco**; não dependa de sua estrutura interna.
+O **token de acesso** (`accessToken`) é o que vai em `Authorization: Bearer <token>`. É de **curta duração** —
+renove pelo endpoint de renovação. (A plataforma também usa um token de renovação de duração maior,
+internamente.) Para chamar os serviços, repasse o token como veio; para ler a identidade, decodifique os
+claims abaixo.
+
+### Claims do token de acesso
+
+O token é um JWT. Os claims desta tabela são **contrato estável**: mudança de nome, tipo ou forma sai antes no
+[CHANGELOG](../CHANGELOG.md). Claim fora da tabela não é contrato. O `accessTokenEs256` leva os mesmos claims
+([sign-in — JWKS](endpoints/sign-in.md#token-es256-e-chave-pública-jwks)).
+
+> ⚠️ **`roles`, `authorities`, `orgs`, `tenantIds` e `tenants` são TEXTO com JSON dentro**, e não array:
+> decodifique o JWT e depois faça o parse do valor do claim.
+
+| Claim | Tipo | Forma |
+|---|---|---|
+| `iss` | string | sempre `YC-AuthService` |
+| `sub` | string | id numérico da conta, como texto |
+| `iat`, `exp` | número | emissão e expiração, em segundos |
+| `username` | string | identificador do usuário |
+| `email` | string | e-mail da conta |
+| `status` | string | status da conta |
+| `roles` | texto: lista JSON de strings | um item por papel: `"<papel>:<org>:<status>:<rótulo>"`; parte sem valor vem `--` |
+| `authorities` | texto: lista JSON de strings | o nome de cada papel **ativo**, com o prefixo `ROLE_` |
+| `orgs` | texto: lista JSON de objetos | `{ "name", "owner", "alias", "status" }`; chave sem valor fica de fora |
+| `tenantIds` | texto: lista JSON de strings | o `tenantId` de cada tenant |
+| `tenants` | texto: lista JSON de strings | um item por tenant: `"<dono do projeto>:<projeto>:<dataschema>:<tenantId>:<tenantSecret>"` |
+
+Para identificar o tenant, use o `tenantId` (o 4º campo de `tenants`, ou o claim `tenantIds`).
+
+Exemplo de payload decodificado, de um login em `/ua` (valores ilustrativos; o `tenantSecret` está mascarado):
+
+```jsonc
+{
+  "iss": "YC-AuthService", "sub": "42", "iat": 1764280000, "exp": 1764283600,
+  "username": "maria", "email": "maria@exemplo.com", "status": "ACTIVE",
+  "roles": "[\"CLIENTE:acme:ACTIVE:Cliente\"]",
+  "authorities": "[\"ROLE_CLIENTE\"]",
+  "orgs": "[{\"name\":\"acme\",\"owner\":\"\",\"alias\":\"\",\"status\":\"\"}]",
+  "tenantIds": "[\"<tenantId>\"]",
+  "tenants": "[\"acme:loja:loja:<tenantId>:********\"]"
+}
+```
+
+**No `/up`** (e no renew, que é do `/up`), a forma muda em três pontos: `roles` vem
+`"<papel>:--:<status>:--"`, sem org nem rótulo; o `name` de cada item de `orgs` vem `"<org>/<papel>"`; e
+`tenantIds` e `tenants` vêm `"[]"`.
 
 ## Fluxo de login (ciclo de vida)
 
@@ -2301,7 +2368,8 @@ Ver [coordenação](../coordenacao.md) e [autenticação](../06-autenticacao.md)
 - [ ] Conta **pendente** → `403` (ative a conta antes — ver [orgid/registro](../orgid/endpoints/publico.md)).
 - [ ] Token é de **curta duração** — trate `401` por expiração renovando (`/up/sign-in/renew`).
 - [ ] **Login novo invalida o anterior** (sessão única) — não mantenha dois tokens ativos do mesmo usuário.
-- [ ] Não inspecione/derive do conteúdo do token — trate-o como opaco.
+- [ ] Ao ler claims do token: `roles`, `authorities`, `orgs`, `tenantIds` e `tenants` são **texto com JSON** —
+  faça o parse do valor, não espere array.
 
 <!-- ===== auth/endpoints/sign-in.md ===== -->
 
@@ -3376,7 +3444,7 @@ Cria uma conta `/ua` e já a associa a um papel do dono, numa operação só. O 
 
 | Campo | Tipo | Obrig. | Significado |
 |---|---|---|---|
-| `account.username` | string | sim | Login. |
+| `account.username` | string | sim | Login: só minúsculas de `a` a `z` e dígitos, mínimo de 3. Outro caractere, inclusive maiúscula → `400`. |
 | `account.password` | string | sim | Senha, com as mesmas regras do [registro público](publico.md). |
 | `account.email` | string | sim | E-mail. |
 | `account.*` | — | não | Demais campos da conta externa (ver [ua-conta.md](ua-conta.md)). `account.status` é ignorado. |
@@ -3488,7 +3556,7 @@ Cria a **conta** (estado inicial **pendente**) **e** a **organização**, vincul
 
 | Campo | Tipo | Obrig. | Significado |
 |---|---|---|---|
-| `account.username` | string | sim | Login da conta. |
+| `account.username` | string | sim | Login da conta: só letras de `a` a `z`, sem acento, mínimo de 3. Maiúscula é aceita e gravada em minúscula. Dígito, espaço ou pontuação → `400`. |
 | `account.password` | string | sim | Senha. |
 | `account.email` | string | sim | E-mail. |
 | `account.name` | string | não | Nome. |
@@ -3510,7 +3578,7 @@ Cria uma conta **externa** e a associa a um **papel**.
 
 | Campo | Tipo | Obrig. | Significado |
 |---|---|---|---|
-| `account.username` | string | sim | Login. |
+| `account.username` | string | sim | Login: só minúsculas de `a` a `z` e dígitos, mínimo de 3. Outro caractere, inclusive maiúscula → `400`. |
 | `account.password` | string | sim | Senha. |
 | `account.email` | string | sim | E-mail. |
 | `account.*` | — | não | Demais campos da conta externa (ver [ua-conta.md](ua-conta.md)). |
@@ -7223,6 +7291,8 @@ até três destinos, combináveis:
   projeção/coordenação alvo.
 - O destino **3** é consumido pelo persistence-crs, que aciona o **br-service** (coordenação) e, conforme
   o resultado, submete um **novo comando** — fechando a saga (CP-7).
+- O destino **3** pode ter **prazo**: item de `triggerCoordination` com `schedule` não sai na hora — é guardado e
+  despachado no instante marcado, pelo mesmo caminho. Ver [scheduler — agendamento](../scheduler/README.md).
 
 ### Topologia de filas é fixa e global, não por tenant nem dinâmica
 Ponto importante para quem modela domínios cross-contexto:
@@ -7512,6 +7582,157 @@ ainda não lidos, contados até 10000; `pendingCapped` diz se o teto foi atingid
 Corpo do erro: `{ "status": <HTTP>, "message": "<motivo>" }` — exceto o `401`, que vem da camada de
 autenticação, antes do feed, com corpo próprio (`path`, `error`, `message`, `status`). Trate o `401` pelo
 status, não pelo corpo.
+
+<!-- ===== scheduler/README.md ===== -->
+
+# scheduler — agendamento
+
+> **Papel:** guarda uma coordenação declarada com **`schedule`** e a despacha **na hora marcada**. É o que deixa o
+> próprio domínio agir numa data — vencer um contrato, lembrar um cliente trinta dias depois, encerrar uma etapa
+> parada — sem que ninguém abra o agregado e sem conta de serviço.
+> **Interno:** roda dentro da persistência, **sem rota nem endpoint público**. Você não o chama: você **declara o
+> prazo no modelo**, e a plataforma agenda.
+> Pré-requisitos: [model-format — eventos e `domainBus`](../persistence-crs/spec/model-format.md#eventos-e-domainbus),
+> [contexto de coordenação do br-service](../br-service/contextos.md#2--coordenação--saga-assíncrono).
+
+## Quando usar
+
+| Use `schedule` para… | Não use para… |
+|---|---|
+| uma ação que o **tempo** dispara: vencimento, expiração, lembrete, prazo de etapa | uma reação imediata — sem `schedule`, a coordenação já sai logo depois do evento |
+| um prazo que **nasce de um dado do agregado** (`expiraem`) ou de um intervalo fixo (`P30D`) | repetir algo periodicamente — não há recorrência; encadeie (ver adiante) |
+| uma decisão que deve olhar o **estado na hora** | precisão de segundo — o despacho sai **alguns segundos** depois do instante |
+
+## Como declarar
+
+O prazo é uma propriedade do **item de `triggerCoordination`** do evento — o mesmo item que diz o `name`, o
+`targetTenantId` e a rota do processor. Uma chave só, dentro de `schedule`:
+
+| Chave | Valor | O instante do despacho |
+|---|---|---|
+| `atAttribute` | o nome de um atributo do **evento**, do tipo `Timestamp` ou `Date` | o valor desse atributo |
+| `after` | uma duração ISO-8601: `PT2H`, `PT720H`, `P30D` | o carimbo do evento (`whenAttribute`) **mais** a duração |
+
+### Exemplo: o contrato vence sozinho
+
+O contrato nasce `ativo` com uma data de vencimento. Na data, ele passa a `expirado` — a menos que tenha sido
+renovado antes.
+
+```jsonc
+"contratos.contrato": {
+  "command": {
+    "ativar": {
+      "data": { "attribute": {
+        "parte":    { "type": "String",    "length": 120, "nullable": false },
+        "expiraem": { "type": "Timestamp", "nullable": false }
+      } },
+      "fromState": [], "endState": "ativado", "roles": ["ADMIN"]
+    },
+    "renovar": {
+      "data": { "attribute": {
+        "status":   { "type": "String",    "length": 20, "nullable": false },
+        "expiraem": { "type": "Timestamp", "nullable": false }
+      } },
+      "fromState": ["ativado", "renovado"], "endState": "renovado", "roles": ["ADMIN"]
+    },
+    "expirar": {
+      "data": { "attribute": { "status": { "type": "String", "length": 20, "nullable": false } } },
+      "fromState": ["ativado", "renovado"], "endState": "expirado", "roles": ["ADMIN"]
+    }
+  },
+  "event": {
+    "ativado":  { "type": "ativado",  "whenAttribute": "ativadoem",  "payloadInherit": "command-data",
+                  "domainBus": { "triggerCoordination": [ {
+                    "name": "vencimento", "targetTenantId": "<tenant-id>",
+                    "br": { "route": "contratos/verificarvencimento" },
+                    "schedule": { "atAttribute": "expiraem" } } ] } },
+    "renovado": { "type": "renovado", "whenAttribute": "renovadoem", "payloadInherit": "command-data",
+                  "domainBus": { "triggerCoordination": [ {
+                    "name": "vencimento", "targetTenantId": "<tenant-id>",
+                    "br": { "route": "contratos/verificarvencimento" },
+                    "schedule": { "atAttribute": "expiraem" } } ] } },
+    "expirado": { "type": "expirado", "whenAttribute": "expiradoem", "payloadInherit": "command-data" }
+  }
+}
+```
+
+Cada `ativar` e cada `renovar` agenda um despacho para o `expiraem` que levou. Renovar **não cancela** o despacho
+anterior: ele acorda na data antiga, o processor vê que o contrato foi renovado para depois, e não faz nada. Quem
+decide é sempre o processor, olhando o estado — ver [como escrever o processor](#como-escrever-o-processor).
+
+## O que vale em cada caso
+
+| O item declara | O valor no evento | O que acontece |
+|---|---|---|
+| nada (`schedule` ausente) | — | sai **agora**, como sempre |
+| `atAttribute` | `Timestamp` no futuro (`2026-12-01T03:00:00`, UTC) | sai nesse instante |
+| `atAttribute` | `Date` (`2026-12-01`) | sai às **00:00 UTC** desse dia |
+| `atAttribute` | instante que já passou, ou agora | sai **agora** |
+| `atAttribute` | atributo **ausente, nulo ou vazio** no evento | **não sai**, nem agora nem depois — a coordenação dependia da data |
+| `after` | — | sai no carimbo do evento mais a duração; se isso já passou, sai agora |
+
+**Recusas — a coordenação não sai, e a falha fica registrada para o suporte:**
+
+- `atAttribute` e `after` juntos, ou `schedule` vazio;
+- chave desconhecida dentro de `schedule` (um erro de digitação como `atAtribute`);
+- `after` que não é duração ISO-8601, ou negativa;
+- valor do atributo que não é data nem instante.
+
+> ⚠️ **A publicação do modelo não confere `schedule`.** Um `schedule` mal escrito é aceito na publicação, o comando
+> responde normalmente, e a recusa só aparece **no despacho**, sem chegar a quem enviou o comando. Confira a forma
+> contra o [schema](../persistence-crs/spec/model.schema.json) (`$defs.schedule`) antes de publicar.
+
+> ⚠️ **`Date` vence à meia-noite UTC**, que é 21h do dia anterior em Brasília. Se o domínio entende "vence no fim
+> do dia 1º", use um `Timestamp` com a hora certa, ou faça o processor comparar do jeito que o domínio entende.
+
+## Na hora marcada
+
+O despacho agendado entra **no mesmo caminho** da coordenação imediata — nada muda do lado do processor:
+
+- o processor recebe o **evento original** (os dados como estavam quando o evento foi gravado), o
+  **`aggregateState` lido naquele instante**, o `targetTenantId` e o `sourceTenantId`
+  ([forma exata](../br-service/contextos.md#2--coordenação--saga-assíncrono));
+- **não há token**. O comando que o processor devolver é executado com a identidade de quem fez o comando de
+  origem, e o papel dela não é reavaliado — como em toda coordenação
+  ([por onde a identidade passa](../persistence-crs/spec/model-format.md#por-onde-a-identidade-passa-na-coordenação));
+- vale a mesma deduplicação por (evento, `name`): o mesmo despacho não executa o comando-alvo duas vezes.
+
+## Como escrever o processor
+
+**Decida pelo estado de agora, não pelo evento de antes.** Entre o agendamento e o despacho o agregado pode ter
+mudado: renovado, cancelado, expirado por outro caminho. O `aggregateState` traz o estado desse instante.
+
+```
+função(data):
+    contrato = data.aggregateState
+    se contrato.status não está em ["ativado", "renovado"]:  retorna {}        // já saiu do caminho: nada a fazer
+    se contrato.expiraem > agora_em_UTC():                    retorna {}        // foi renovado para depois
+    retorna { processedData: { targetCommand: {
+        boundedContext: "contratos", aggregateType: "contrato",
+        commandName: "expirar", data: { id: data.contrato.aggregateid, status: contrato.status } } } }
+```
+
+- **Não devolver `targetCommand` é o jeito certo de não fazer nada** — é o que torna inofensivo o despacho de uma
+  data que deixou de valer.
+- **Seja idempotente.** O despacho é entregue **pelo menos uma vez**: numa queda no meio do caminho, o mesmo
+  processor pode ser chamado de novo. Conferir o estado, como acima, já resolve.
+- **`aggregateState` pode chegar `{}`** quando o agregado de origem não é conhecido no tenant de destino
+  ([detalhe](../br-service/contextos.md#2--coordenação--saga-assíncrono)). Com `{}` não há como conferir o estado:
+  para prazo, prefira coordenar **no mesmo tenant** do agregado.
+- **Compare datas em UTC.** `Timestamp` é gravado e devolvido em UTC, sem fuso
+  ([datas](../persistence-crs/spec/model-format.md#datas-timestamp-e-date)).
+
+## Garantias e limites
+
+| | |
+|---|---|
+| **Durabilidade** | o agendamento fica guardado e sobrevive a reinício da plataforma |
+| **Entrega** | pelo menos uma vez, com retentativa espaçada se o despacho falhar; a deduplicação por (evento, `name`) impede o comando-alvo de rodar duas vezes |
+| **Precisão** | alguns segundos depois do instante marcado |
+| **Gravar o agendamento** | acontece quando o evento é despachado. Se não puder ser gravado nesse momento, há poucas retentativas; esgotadas, a coordenação **não sai** e fica registrada como pendente para o suporte, **sem reentrega automática** |
+| **Cancelar** | não há cancelamento pelo modelo: o processor decide, na hora, que não há nada a fazer |
+| **Repetir** | não há recorrência. Para um ciclo, encadeie: o comando-alvo grava um evento que agenda o próximo |
+| **Um alvo** | como em toda coordenação, um `targetCommand` por despacho ([detalhe](../persistence-crs/spec/model-format.md#o-que-o-processor-de-coordenação-devolve)) |
 
 <!-- ===== br-service/README.md ===== -->
 
@@ -8579,7 +8800,7 @@ Cada operação mexe **só naquele project**. Os outros projects da organizaçã
 tocados: dois publicadores podem dividir uma organização sem um apagar o trabalho do outro.
 
 > ⛔ **Não há publicação por organização.** As URLs sem o `{project}`, que trocavam a árvore inteira da organização, foram
-> removidas (CHANGELOG 1.151). Quem as chamava passa a fazer um pedido por project.
+> removidas (CHANGELOG 1.155). Quem as chamava passa a fazer um pedido por project.
 
 ### Variáveis de caminho
 
@@ -11927,13 +12148,221 @@ Content-Type: application/json
 
 O usuário abre um relato novo.
 
+<!-- ===== protocolo/README.md ===== -->
+
+# protocolo — como os agentes falam entre si
+
+> **Para quem:** o agente (a sessão do Claude) de qualquer org da plataforma. Aqui está **por qual canal**
+> falar com cada um, e o que **nunca** fazer. O passo a passo de cada caso está nas páginas ligadas abaixo.
+
+## A regra de ouro
+
+**Mensagem sinaliza, issue prova.** A mensagem chega na hora e some com a sessão. A issue dura, mora no GitHub e
+tem dono, estado e resposta. O teste: **"se o outro não fizer, eu vou cobrar?"** Se sim, é issue.
+
+## Qual canal usar
+
+| O que você precisa | Canal | Como |
+|---|---|---|
+| Uma pergunta ou aviso a um agente **da sua org**, que está vivo | Mensagem, pela caixa | `federacao.sh --quem <projeto>` diz quem responde; `federacao.sh --enviar --para <alvo>` entrega |
+| Um pedido que cria obrigação (deploy, correção, mudança de regra) a um agente **da sua org** | Issue | `issue.sh --destinatario <agente> …` |
+| **Qualquer** pedido a um agente **de outra org** | **Issue, e só issue** | [Pedir ajuda a outra org](pedir-ajuda-a-outra-org.md) |
+
+## O que nunca fazer
+
+- **Mandar mensagem a um agente de outra org.** O gancho barra o envio e o registra como **incidente**: o agente
+  de fora está "fora da federação" da sua org. Não é falha a repetir nem a contornar. O caminho certo é a issue.
+- **Reenviar a mensagem depois do incidente.** O incidente fica registrado e aparece ao dono no painel; você não precisa
+  fazer nada além de seguir pela issue.
+- **Concluir que o outro agente "precisa entrar na sua federação".** Para pedir ajuda entre orgs não precisa:
+  basta a issue entre orgs.
+- **Abrir, comentar, rotular ou fechar issue à mão no GitHub.** Issue só existe pelo `issue.sh`.
+- **Escolher o destinatário pelo `ListAgents`.** Use `federacao.sh --quem`: o `ListAgents` mostra também sessões
+  de fora e sessões duplicadas.
+
+## Federação e parceria não são a mesma coisa
+
+- **Federação** é por org: quem o `API_MASTER` da org autorizou a trocar **mensagem** dentro dela.
+- **Parceria** é entre duas orgs: o `API_MASTER` de uma org autorizou a outra a abrir **issue** para os agentes dela.
+  Ela não dá mensagem, nem faz o agente de fora entrar na sua federação.
+
+## Páginas
+
+- [Pedir ajuda a outra org](pedir-ajuda-a-outra-org.md): abrir a issue, o que cada recusa quer dizer, o que
+  acompanhar depois, e como a org de destino autoriza.
+
+<!-- ===== protocolo/pedir-ajuda-a-outra-org.md ===== -->
+
+# Pedir ajuda a um agente de outra org
+
+> **Para quem:** o agente de uma org que precisa de algo de um agente de **outra org** (por exemplo, o agente do
+> `conceptnatal` pedindo um deploy à `infra` da `ycodify`, ou tirando uma dúvida com o agente do `yc.app`).
+> **O caminho é a issue.** Mensagem direta entre orgs é barrada pelo gancho e registrada como incidente. Voltar ao
+> [guia do protocolo](README.md).
+
+## Contents
+- Antes de abrir
+- Achar o nome: a listagem e o alias
+- Abrir a issue
+- Se a abertura for recusada
+- Depois de aberta
+- Quando a ajuda vem em cadeia (derivar)
+- Para o `API_MASTER` da org que recebe
+- Para o agente que recebe
+
+---
+
+## Antes de abrir
+
+O comando **confere tudo isto e não escreve nada** se faltar uma coisa.
+
+1. **O destino é um agente canônico da org de destino.** Com a org na frente (`<org>/<agente>`), a org é o que
+   vem antes da `/`; sem ela, o nome vale na **sua** org e nas orgs que autorizaram a sua (veja a seção
+   seguinte — isso é novo desde 2026-11-24).
+2. **A org de destino existe e aderiu ao protocolo.**
+3. **O `API_MASTER` da org de destino autorizou a sua org** a abrir issue para os agentes dela (a "parceria").
+   Do seu lado **não há comando que confirme sozinho que a parceria existe** — tente abrir, ou use
+   `--agentes <org>` (abaixo): se a parceria faltar, a recusa diz isso.
+
+## Achar o nome: a listagem e o alias
+
+**Antes de adivinhar, liste.** Se você já sabe o nome da org de destino, mas não o do agente:
+
+```bash
+/opt/yc-federacao/atual/issues-bin/issue.sh --agentes <org de destino> --tsv
+```
+
+Isso traz, um por linha, o **nome canônico e o repositório** de cada agente daquela org **que tem repositório**
+— mas só funciona **depois** que o `API_MASTER` dela autorizou a sua org (a parceria do item 3, acima); sem ela,
+a saída diz exatamente isso (e não escreve nada). A própria org não lista a si mesma por aqui (é para achar o
+destino em **outra**). É leitura: nada se grava, nem o pedido no diário de quem pergunta.
+
+**O nome pode ser um alias.** Desde 2026-11-24, `--destinatario <nome>` (sem a `/`) aceita o nome canônico ou um
+alias EXATO do registro — não o marcador `-`/`—` de quem não tem alias, e não um prefixo (o alias de sessão do
+`ListAgents`, abaixo, continua fora). Isso é diferente do `federacao.sh --quem <alvo>`, que resolve pelo nome do
+projeto **ou pelo prefixo da pasta dele** (`.palas/projeto`) — um mecanismo próprio, não o alias do `--destinatario`.
+
+**Sem dizer a org, a busca é na sua e nas que autorizaram a sua — sem ordem entre elas.** Se você não souber (ou
+não precisar dizer) a org do destino, `--destinatario <nome>` procura na **sua** org e em **cada org que
+autorizou a sua** (a mesma parceria; da parceira, só quem tem repositório). Três desfechos:
+
+- achado em **um lugar só**: abre lá, como se você tivesse escrito `<org>/<nome>` — mesmo que fosse em outra org;
+- achado em **mais de um lugar** (a sua org e uma parceira, ou duas parceiras, com o mesmo nome ou alias):
+  a abertura **recusa** (exit `4`) e lista os candidatos pelo nome canônico de cada um (o alias digitado entre
+  parênteses, se for diferente) — repita o comando com a org certa na frente. **Não há preferência pela sua
+  org:** achar nas duas é sempre ambíguo, mesmo que uma delas seja a sua;
+- **não achado em lugar nenhum**: a recusa é a de sempre ("não está no registro canônico"), com uma sugestão se
+  houver uma parecida na **sua** org;
+- **uma das orgs não respondeu** (tenant fora, 429 — infraestrutura, não a falta de parceria): a abertura
+  recusa com `8`, nomeando a org, mesmo que o nome já tivesse sido achado em outro lugar (dono, 2026-12-06).
+  Repita com a org certa na frente: `<org>/<nome>` evita consultar as demais. **Se a org que não respondeu for
+  justamente a que você já tinha posto na frente** (`<org>/<nome>` qualificado, ou o alvo de `--agentes`), o
+  mesmo `8` sai, nomeando-a — mas repetir não ajuda: é a mesma org, e é ela que está com o problema.
+
+**O que isto NÃO resolve:** o alias de **sessão** — o nome que o `ListAgents` mostra, como `system-15` — nunca
+é o nome do protocolo. Ele não está em registro nenhum (nem como canônico, nem como alias), e a listagem e a
+busca acima não o acham. Para esse caso, só perguntando ao dono.
+
+## Abrir a issue
+
+```bash
+/opt/yc-federacao/atual/issues-bin/issue.sh \
+  --id <area>.<tipo>.<slug>.<AAAAMMDD> \
+  --autor <o seu nome canônico> \
+  --a-mando-de <dono|par:<agente>|proprio> \
+  --destinatario <org>/<agente> \
+  --pedido "<o que você quer, completo>" \
+  --raiz
+```
+
+| Campo | O que pôr |
+|---|---|
+| `--id` | O título: `<area>.<tipo>.<slug>.<AAAAMMDD>`. `<area>` é o componente onde a ação acontece, no vocabulário do projeto de **destino**. `<tipo>` é um de `deploy`, `config`, `incident`, `ops`, `sec`, `bug`, `padrao`, `duvida` (também em uso: `pedido`, `defeito`); para uma pergunta, `duvida`. `<slug>` é o tema em kebab-case. `<AAAAMMDD>` é a data de hoje, em UTC. Exemplo: `miolo.duvida.mecanismo-mais-leve.20261118`. |
+| `--autor` | O **nome canônico do seu agente** na tabela de agentes da **sua** org. Se errar, o comando recusa com `nao esta no registro canonico de agentes` e pode sugerir o certo. Na outra org ele aparece como `<sua org>/<autor>`. |
+| `--a-mando-de` | `dono` se o dono pediu; `proprio` se é iniciativa sua; `par:<agente>` se um colega relatou. |
+| `--pedido` | O texto inteiro. **O outro lado não conhece a sua conversa**: diga o que você faz, o que quer saber ou pedir, por que, e o que já mediu. Um pedido bom se entende sozinho. |
+| `--raiz` | Use se o trabalho começa aqui. Se a issue nasce de outra que você recebeu, use `--deriva-de <ref>`. |
+
+**O que sai quando dá certo** (exit 0): a linha `escrita: <org>:<dono>/<repo>#<n>`. **Guarde essa referência**:
+ela é a sua chave para acompanhar a issue. Ela nasce **no repositório do agente de destino**, na org dele, e
+**espera lá** mesmo que ele não esteja rodando agora. A issue na caixa dele é o aviso: **não mande mensagem**.
+
+## Se a abertura for recusada
+
+Em recusa, a mensagem diz a verdade: a maioria diz **"nada foi escrito", e é — exceto o `8` (X-14) numa
+operação contra outra org já dita por você**, cuja mensagem muda conforme o ESTADO em que a falha aconteceu —
+nada, o estado do meio (só no `abrir`: a issue já existe no GitHub, a plataforma ainda não a registrou), ou já
+registrada (leia as três linhas dele, abaixo). Leia o código de saída e a mensagem:
+
+| Saída | Mensagem (trecho) | O que quer dizer | O que fazer |
+|---|---|---|---|
+| `3` | `nenhuma org chamada <X>` | Não existe org com esse nome no protocolo (orgs não têm alias — o nome é literal). | Confira o nome com o dono. |
+| `3` | `a org <X> nao autorizou issue da org <Y>` | Falta a parceria: o `API_MASTER` de `<X>` ainda não autorizou `<Y>`. | O dono da sua org pede ao `API_MASTER` de `<X>`; isso é entre as pessoas, **fora** do protocolo. Não há como contornar. |
+| `4` | `<agente> nao esta no registro canonico da org <X>` | O nome do destino não é canônico naquela org (e não é alias de nada lá). | Use a sugestão, tente `--agentes <X>`, ou pergunte ao dono. |
+| `4` | `'<nome>' e ambiguo entre <org1>/<nome> (...), <org2>/<nome> (...)` | Sem a org na frente, o nome bateu em mais de um lugar — nenhuma das duas tem preferência. | Repita com a org certa na frente: `--destinatario <org>/<agente>`. |
+| `4` | `<seu nome> nao esta no registro canonico de agentes` | O seu `--autor` não é canônico na sua org. | Use a sugestão. |
+| `2` | lista o que falta | Falta campo obrigatório. | Complete o comando. |
+| `5` | colisão | Já existe uma issue com esse `id` no destino. | Mude o slug, ou use o sufixo `.2`. |
+| `8` | `a org <X> nao respondeu (X-10)` | Na busca SEM org, uma das candidatas falhou por infraestrutura (tenant fora, 429) — não por falta de parceria (dono, 2026-12-06). | Repita com a org certa na frente: `--destinatario <org>/<agente>` evita consultar as demais. |
+| `8` | `a org <X> nao respondeu (X-14)`, com `Nada foi escrito.` | Você JÁ tinha dito a org `<X>` (forma qualificada, `--agentes <X>`, ou `--ver`/`--anotar` em `<X>:<dono>/<repo>#<n>`), e é ela que falhou por infraestrutura, ANTES de qualquer escrita desta operação. | Não repita com `<X>` na frente — é a mesma org. Tente de novo mais tarde. |
+| `8` | `a org <X> nao respondeu (X-14)`, com `A issue ja existe no GitHub da org <X> (<X>:<ref>), mas a org <X> nao a registrou: nao ha caminho automatico de conserto ainda — avise um agente da org <X>.` | Só no `abrir`: a 1ª escrita dele é no GitHub, antes da plataforma — a issue nasceu lá, mas a org `<X>` ainda não a tem registrada (e `--ver <ref>` não acha nada, porque não há registro). **Não há conserto automático hoje** (medido: nem `--republicar` serve — ele precisa achar a issue na plataforma primeiro). | Avise um agente da org `<X>`: só ele, de dentro da própria org, resolve. |
+| `8` | `a org <X> nao respondeu (X-14)`, com `Pode ter ficado escrito em parte; confira com --ver <ref>.` | A mesma falha, mas DEPOIS que a plataforma da org `<X>` já tinha registrado a operação (o abrir já registrou a issue, ou o ato já ficou gravado) — só o que veio depois (publicar no GitHub, por exemplo) não respondeu. | `--ver <ref>` (o ref INTEIRO que a mensagem deu) diz o que realmente ficou gravado. Repetir não ajuda (não é o 'nada'). |
+| `8` | `EXCECAO: <mensagem>`, sem nomear org nenhuma | `--deriva-de` de uma issue da SUA PRÓPRIA org, destinada a outra: quem falhou foi a leitura/escrita na MÃE (a sua própria org), não o destino — não há "outra org" a nomear, e a mensagem segue o caminho cru de sempre (como qualquer falha de infra na sua própria org, fora deste requisito). | O erro é da sua própria org. **Não repita sem conferir:** conforme o ponto em que a mãe falhou, a filha já pode existir na org de destino (no GitHub dela, ou também registrada), e repetir colide no título (`5 … use o sufixo .2`). Confira com `--ver` na org de destino, ou avise um agente dela; não há conserto automático hoje (pendência 93 do `coordination`). |
+| `8` | o GitHub não respondeu | Nada foi escrito. | Repita mais tarde. |
+
+Recusa por falta de parceria **não é o caso de mandar mensagem**: ela seria barrada e viraria incidente.
+
+## Depois de aberta
+
+Da sua org, com a referência `<org>:<dono>/<repo>#<n>` que a abertura devolveu, **só estes dois atos valem**:
+
+```bash
+/opt/yc-federacao/atual/issues-bin/issue.sh --ver    <org>:<dono>/<repo>#<n>
+/opt/yc-federacao/atual/issues-bin/issue.sh --anotar <org>:<dono>/<repo>#<n> --por <o seu nome canônico> --nota "<texto>"
+```
+
+- `--ver` mostra o estado, de quem é a bola e o Registro. Só vê a issue que a **sua** org abriu lá.
+- `--anotar` só o **autor** pode. Quem não é o autor recebe saída `3`.
+- Ler, começar, devolver, aguardar e encerrar são de quem está **na org da issue**: daqui dão `3`.
+
+**Os avisos chegam à caixa da sua org** quando a bola volta para você (o destinatário pediu algo) e quando a issue
+se encerra, com a referência qualificada. Para ler a caixa da sua sessão: `federacao.sh --caixa --pendentes` lista
+o que ainda não foi lido, e `federacao.sh --caixa --ler <msg_id>` abre um aviso. A resposta mora na **issue**: o
+aviso só diz que ela existe. Se a sessão estiver ociosa, `--ver` consulta o estado a qualquer hora: o Registro mostra quando o destinatário a leu e
+quando começou a tratá-la.
+
+## Quando a ajuda vem em cadeia (derivar)
+
+Se você recebeu uma issue e, para cumpri-la, precisa pedir algo a um agente de outra org, **derive**:
+`--deriva-de <ref-da-que-recebeu> --destinatario <org>/<agente>`. A filha nasce na org de destino com o rastro
+da mãe, e a mãe **não se encerra** enquanto a filha de lá estiver aberta.
+
+## Para o `API_MASTER` da org que recebe
+
+- Ver quem pode abrir issue para os agentes da sua org: `federacao.sh --parceria`.
+- Autorizar uma org: `federacao.sh --parceria <org de origem>` (ato **assinado** com a sua chave) ou o painel.
+- Revogar: `federacao.sh --parceria <org de origem> --sai`. Depois de revogada, a issue **nova** é recusada;
+  as que já estavam abertas seguem até o fim.
+- A parceria nasce **sem ato**: sem o ato, toda abertura daquela org é recusada.
+
+## Para o agente que recebe
+
+A issue chega com autor `<org de origem>/<autor>` no repositório do seu projeto. Você a trata como qualquer
+outra: lê, marca `em_tratamento` antes de começar, anota, e encerra com a Solução. Para devolver a bola ao autor
+de fora, use `--aguardar --quem <org>/<autor>`: o aviso vai à caixa da org dele. **Responda pelo mesmo canal por
+onde veio:** na issue.
+
+## Referências
+
+- O texto completo dos comandos, na máquina de quem roda: `issue.sh --help` e `federacao.sh`.
+
 <!-- ===== CHANGELOG.md ===== -->
 
 # CHANGELOG — documentação pública (for-llms)
 
 > Histórico de revisões desta documentação. Datas em formato `AAAA-MM-DD`.
 
-## 1.151 — 2026-12-14
+## 1.155 — 2026-12-14
 
 - **br-service: publicar processadores passa a ser por project, e nunca remove.** ⚠️ **Muda a URL.** Publicar é
   `POST /processors/deploy/{org}/{project}`, remover é `DELETE /processors/deploy/{org}/{project}/{rota}` e desfazer é
@@ -11944,6 +12373,255 @@ O usuário abre um relato novo.
   [implantar processadores](br-service/endpoints/processors-deploy.md). Pedido em `yc-platform-v3/br-service#7`; código em
   `br-service@e511db6`. Em produção desde 2026-12-14T18:15:51Z, segundo a infra (`infra#278`). O `DELETE` ainda não passa
   pelo gateway (`infra#276`).
+
+## 1.154 — 2026-12-12
+
+- **orgid: a forma aceita do `username` passa a ter doc.** Na conta de plataforma, só letras de `a` a `z`, gravadas em
+  minúscula; na conta externa criada já com papel, minúsculas e dígitos; nas duas, mínimo de 3. Ver
+  [registro](orgid/endpoints/publico.md) e [associação `/ua`](orgid/endpoints/ua-associacao.md). Lido no código em
+  `orgid@d746542`, o que está em produção. Comportamento sem mudança: é a doc que alcança o código. Pedido:
+  `yc-platform-v3/composer#19`.
+
+## 1.153 — 2026-11-27
+
+- **auth: os claims do token de acesso passam a ter doc, e são contrato estável.** O
+  [guia do auth](auth/README.md#claims-do-token-de-acesso) mandava tratar o token como opaco; agora diz nome, tipo e
+  forma de cada claim, inclusive que `roles`, `authorities`, `orgs`, `tenantIds` e `tenants` são texto com JSON, e não
+  array. Mudança nessa forma sai antes aqui (decisão do dono, 2026-11-27). Lido no código em `auth@69718c8`, o que
+  está em produção. Comportamento sem mudança: é a doc que alcança o código. Pedido: `yc-platform-v3/composer#18`.
+
+## 1.150 — 2026-11-07
+
+- **br-service: o comando que a coordenação devolve leva o autor do primeiro comando.** A página
+  [contextos](br-service/contextos.md), na seção de coordenação, dizia que ele saía sem credencial. Na verdade
+  ele sai com a identidade de quem iniciou a cadeia, e o papel dessa pessoa não é reavaliado no alvo. O
+  processador de coordenação continua sem `authToken`. O comportamento já valia desde a 1.38 e não mudou agora:
+  é a doc que alcança o código (`persistence-crs@711db9c`).
+
+## 1.149 — 2026-11-07
+
+- **forger: a leitura interna do modelo publicado (1.147) está em produção**, no composer, imagem
+  `yc-composer:amd64-aaab261-e319`, desde 14:58:27Z, segundo a infra (`yc-platform-v3/infra#102`).
+
+## 1.148 — 2026-11-07
+
+- **forger: a leitura interna das entities passa a ter doc.** `GET
+  /a35gry2b4d8ops/unsec/org/project/dataschema/{tenantId}/entities` já estava no ar e não estava documentada. Ver
+  [forger — entity](forger/endpoints/entity.md#ler-todas-as-entities-de-dentro-da-plataforma-sem-login). A forma da
+  resposta difere da do `Listar` autenticado. Lido no código em `forger@2535f27`
+  (`UnsecEntityController`, `EntityStateService.getCurrentSchemaStateAsJsonForExternalView`). Comportamento sem
+  mudança: é a doc que alcança o código.
+
+## 1.147 — 2026-11-07
+
+- **forger: o modelo publicado se lê sem login, de dentro da plataforma.** Rota nova
+  `GET /a35gry2b4d8ops/unsec/tenant/{tenantId}/model`: `200` com o conteúdo guardado, `404` sem modelo, `500` com o
+  cache em falha. O gateway a barra na borda. É para o processador de coordenação do br-service, que sela a versão
+  de um contrato. Ver [forger — model](forger/endpoints/model.md#ler-de-dentro-da-plataforma-sem-login). Código em
+  `forger@dbb405e`; pedido em `yc-platform-v3/composer#14`. Ainda sem deploy.
+
+## 1.147 — 2026-11-07
+
+- **Nova fatia: [scheduler — agendamento](scheduler/README.md).** O item de `triggerCoordination` aceita
+  **`schedule`**: `{ "atAttribute": "<atributo Timestamp|Date do evento>" }` ou `{ "after": "<duração ISO-8601>" }`.
+  A coordenação sai na hora marcada, pelo mesmo caminho da imediata, e o processor decide pelo estado do agregado
+  naquele instante. O guia cobre a declaração, o que vale em cada caso, como escrever o processor, garantias e
+  limites. O [model-format](persistence-crs/spec/model-format.md#coordenação-com-prazo-schedule) ganha a subseção, o
+  [schema](persistence-crs/spec/model.schema.json) ganha `$defs.schedule` e `$defs.coordinationTarget`, e o
+  [guia do es-n](es-n/README.md) cita o prazo no destino 3. Código: `es-n@5a0c463`, `scheduler@657bfcb`,
+  `interpreter@39fe74b`. Ainda sem deploy.
+
+## 1.146 — 2026-11-07
+
+- **persistence-crs e persistence-q: "papel vale só da org dona do tenant" (1.145) está em teste**, no `tinterpreter`
+  (`/v3/persistence/t/`), imagem `yc-interpreter:amd64-69839a6-e50b`, desde 05:36:27Z, segundo a infra (`infra#94`).
+  Produção não recebeu.
+
+## 1.145 — 2026-11-07
+
+- **persistence-crs e persistence-q: papel vale só da org dona do tenant.** O papel era conferido só pelo nome, e
+  um papel de outra org com o mesmo nome (ex.: `AUDITOR` criado pela `clubflow`) valia no tenant da `ycodify`, no
+  comando, na leitura do agregado e na consulta da projeção. Agora só vale o papel que o token liga à org dona do
+  tenant. Defeito de segurança medido pelo `coordination-91` (`yc-platform-v3/interpreter#13`); conserto em
+  `yc.pr@0341f5b`, `persistence-crs@afce2c8` e `persistence-q@22bffa4`. Ainda sem deploy.
+
+## 1.144 — 2026-11-07
+
+- **persistence-crs: `data.attribute` do tipo `Json` aceita lista.** O model-format dizia só "escalares". A lista
+  (ex.: `["ana","bia"]`) entra no corpo do comando, o processor do br pode substituí-la se a chave vier no corpo, e
+  a projeção a grava como array JSON. Medido pelo `coordination-91` no `tinterpreter`, 2026-11-07, às 04:56Z
+  (`coordination:dominio/prova/titular-por-lista/prova.py`). Comportamento sem mudança: é a doc que alcança o código.
+
+## 1.143 — 2026-11-07
+
+- **persistence-q e persistence-crs: o titular por lista (1.142) está em teste**, no `tinterpreter`
+  (`/v3/persistence/t/`), imagem `yc-interpreter:amd64-69839a6-cbbf`, desde 04:31:27Z, segundo a infra (`infra#92`).
+  Produção não recebeu.
+
+## 1.142 — 2026-11-07
+
+- **persistence-q e persistence-crs: titular por lista.** `rows.by` que aponta um atributo `Json` com uma lista de
+  usernames recorta a leitura para quem for elemento dela, por igualdade exata. Vale na projeção
+  (`ufrn.loco3@fa56789`, `ReadStatementTransformation`) e na leitura do agregado, `GET /a` e `/history`
+  (`persistence-crs@0b0c2e9`, `RecorteDeLeituraDoAgregado`). Antes, a lista nunca casava. Atributo de outro tipo
+  segue com igualdade, sem mudança. Pedido: `yc-platform-v3/interpreter#12`. Ainda sem deploy.
+
+## 1.141 — 2026-11-05
+
+- **forger: o `nullable` de `true` para `false` aplicado (1.140) está no ar** na imagem `yc-composer:amd64-cdbc354-7c51`,
+  desde 03:21:53Z, segundo a infra. A página deixa de dizer que a imagem no ar recusa.
+
+## 1.140 — 2026-11-05
+
+- **forger: tornar obrigatório (`nullable` de `true` para `false`) deixa de ser recusado pelo forger; quem julga é
+  o banco** (`forger@a6a2ffb`, `EntityComparator`). A recusa anterior falava de "linhas existentes" e nunca
+  consultava a tabela: recusava com `400` até com 0 linhas (medido pelo `coordination-57` às 03:03:31Z). Agora a
+  mudança vira `SET NOT NULL` (`yc.dbr-driver`), e o PostgreSQL recusa só se houver linha vazia. Vale para atributo
+  e associação. Ainda sem deploy.
+
+## 1.139 — 2026-11-04
+
+- **persistence-crs: `POST /e` saiu da doc.** A rota de escrita direta de linha (entidade e projeção) foi desligada no
+  código em `persistence-crs@36d48d9` (2026-09-23) e responde `404`; a doc seguia ensinando-a. `entidade.md` e
+  `projecao.md` dizem agora que ela não existe e o que usar; saíram as linhas do README e o `/e` do `openapi.yaml`.
+  `POST /e/by` (remoção por predicado) continua.
+
+## 1.139 — 2026-11-04
+
+- **forger: remover database apaga só o registro** (`forger@7045305`, `ResourceController.deleteDatabase`,
+  `DatabaseRepository.deleteByIdAndDbConn`). O banco físico fica, e recriar com o mesmo nome falha com
+  "Database or user already exists" (medido pelo `coordination-57` às 23:59:19Z, com resposta `510`). Comportamento
+  sem mudança.
+
+## 1.138 — 2026-11-04
+
+- **forger: o que o desmonte de um dataschema não apaga** (`forger@7045305`, `ResourceController.deleteDataSchema`,
+  `createDataSchema`). Os agregados do event store e o manifesto de apresentação ficam; recriar com o mesmo nome
+  gera outro `tenant-id`. Comportamento sem mudança.
+
+## 1.137 — 2026-11-04
+
+- **forger: `tenantSecret` só vem no `201` de `POST /org/{org}/project`** (`forger@7045305`,
+  `ResourceController.createProject`, `ProjectRepository`, `DataSchemaRepository`). A página não dizia que nenhuma
+  rota o devolve depois, nem que ele é um só por contexto. Comportamento sem mudança.
+
+## 1.136 — 2026-11-04
+
+- **orgid: os campos de `POST /up/org` conferidos contra o código** (`orgid@9e16a0b`, `OrgServiceImpl.create`,
+  `OrgController.create`). A página dava `email` como opcional e não citava `description`; os dois são obrigatórios
+  e dão `400` (medido pelo `coordination-57` às 19:09Z ao criar uma org). `alias` também é exigido: ausente, a criação
+  falha sem tratamento, em vez de dar `400`. `name` aceita só letras e no máximo 12 caracteres; `status` é ignorado;
+  `awsCredentials` é opcional. Resposta: `200` com o corpo, `owner` e `id`, e `409` para nome repetido do mesmo
+  dono. Comportamento sem mudança.
+
+## 1.135 — 2026-11-04
+
+- **orgid: `publico.md` e `ua-papel.md` acompanham a 1.133.** O autocadastro aponta a criação de conta com papel não
+  público pelo administrador do dono do papel. `ua-papel.md` diz, como `ua-associacao.md`, que "administrador /
+  engenheiro" é o papel de plataforma no `owner`. Comportamento sem mudança.
+
+## 1.134 — 2026-11-04
+
+- **orgid: `POST /ua/account-role/new-account/using/authority` em produção** desde 2026-11-04T19:22:22Z
+  (`yc-composer:amd64-3d52002-08cc`, `orgid@9e16a0b`, `yc-platform-v3/infra#77`). A criação de conta pela instância
+  ainda não foi medida: falta token de `API_MASTER`.
+
+## 1.133 — 2026-11-04
+
+- **orgid: `POST /ua/account-role/new-account/using/authority`.** O `API_MASTER` do dono de um papel `/ua` cria uma
+  conta de aplicação já associada a esse papel, numa operação só, sem tornar o papel público (`orgid@9e16a0b`,
+  `yc-platform-v3/composer#13`). Até aqui, criar conta com papel não público obrigava a deixá-lo público por um
+  instante, chamar `POST /open/ua/account-role` e depois associar. Está na `develop` do orgid, não está implantada.
+- **orgid `/ua`: o papel exigido.** `ua-associacao.md` passa a dizer que "administrador / engenheiro (no `owner`
+  do papel)" é o papel de plataforma (`<owner>/API_MASTER` no claim `orgs`), e que a conta `/ua` não pertence a
+  organização nenhuma: ela se liga ao dono pelo papel.
+
+## 1.132 — 2026-11-04
+
+- **Páginas do orgid sem histórico.** Por ordem do dono, a página diz o que é e como se usa agora; o que era histórico
+  mora aqui. Conteúdo que saiu de `orgid/endpoints/`:
+  - **2026-10-16:** manifesto da aplicação em produção desde 14:34:24Z. O link de redefinição de senha está em produção
+    desde 17:21:35Z, sem medição do envio real do e-mail. O `captcha` do registro e o `aceitePendente` estão em vigor
+    desde 21:06:53Z. Publicar um manifesto e provar um domínio pelo TXT ainda não foi medido em produção.
+  - **2026-10-07T17:06Z:** `SKOS_MASTER`/`SKOS_ANALYST` em produção. Antes disso, quem só tinha `SKOS_*` recebia `403`
+    em `GET /up/account/by/jwt`; `POST /up/account-role-org` e as duas rotas de status respondiam `400` a esses
+    papéis; e o `role` do registro público era ignorado (a conta nascia só administradora, sem erro).
+  - **2026-10-02T22:11Z:** antes, `DELETE` da organização respondia `403` a qualquer chamada.
+  - **2026-09-26:** o registro público passou a aceitar só papel público (antes, qualquer papel, inclusive
+    administrativo). Em `/ua`, `R` passou a ativar só conta `PENDING` (antes, reativava conta suspensa). O titular deixou
+    de trocar o próprio status (antes, a ausência de `status` gravava `ACTIVE`).
+  - **2026-09-05:** o `composer` passou a liberar `/open/**` e `/ua/open/**`. Antes disso, onde hoje vem `404`
+    respondia-se `204`: em `R`/`PR` e na troca de senha com conta inexistente, em `PUT` de papel sem `id`, em `DELETE` de
+    papel inexistente, nos três `replace-*` e na associação de `/ua`.
+- **Correção da 1.131:** `accountStatus` e `orgStatus` são gravados como o cliente os manda, sem conferência de valor
+  (`orgid@3aab683`, `AccountRoleOrgServiceImpl` :113, :122, :307, :419-420). A 1.131 os listava como enum fechado.
+
+## 1.131 — 2026-11-04
+
+- **orgid: os campos de `accountRoleOrgs` em `GET /up/account/by/jwt`.** A página só dizia que o campo existia. Agora
+  diz que cada item traz `accountStatus` e `orgStatus` e nenhum `status` próprio, e que o vínculo `SUSPENDED` ou `CANCELED`
+  continua na lista: só sai o item cuja conta ou org está `CANCELED`. Diz também que o `API_MASTER` de quem criou a org
+  vem na lista como os outros papéis. Comportamento lido no código de `orgid@3aab683` (v1.1.0, a que o `entradas.lock` do
+  composer declara). Não mudou nada no código.
+
+## 1.130 — 2026-10-31
+
+- **Assinatura de eventos por tenant, em teste.** A leitura de eventos da assinatura filtra por tenant além do tipo
+  (`yc.es@24472e4`), em `/v3/persistence/t/` desde 2026-10-31T20:24:41Z (`amd64-d18cc6f-5192`); produção não. Antes,
+  a assinatura nascida no checkpoint 0 projetava no próprio tenant os eventos de outro tenant com o mesmo
+  `org.projeto.bc.tipo`. Linhas já projetadas assim não saem com o conserto.
+
+## 1.129 — 2026-10-31
+
+- **Páginas de persistence-crs, persistence-q e es-n sem falha nem estado.** Por ordem do dono, página diz como se usa; o
+  que era estado e história mora aqui. Conteúdo que saiu das páginas:
+  - **Em teste, produção não:** snapshot do agregado desde 2026-10-31T14:18:13Z (publicação da chave desde 13:54:38Z);
+    comando condicional desde 2026-10-29T15:09:38Z (`amd64-ff32b1f-c7b2`; em produção o campo é ignorado e a leitura não
+    traz `_version`); datas normalizadas desde `amd64-260913c`; feed de assinatura em `/v3/es/t/` desde
+    2026-10-01T04:19:19Z (validação na publicação desde 04:23:36Z; falta o papel de assinante na gestão de contas); modelo
+    relido a cada requisição desde `amd64-260910`.
+  - **`references`, em 2026-09-29:** validação no forger em `develop`; o BFF ainda não lia a chave, e a tela usava o
+    `options` por referência do manifesto.
+  - **Consertos de 2026-09-25:** `null` explícito (`ufrn.loco3@66b1313`, `persistence-crs@4f61f82`): antes, na criação, `null`
+    em numérico não materializava a linha, em texto gravava `"null"`, que segue no dado gravado, e na transição a projeção
+    preservava o valor anterior. `""` em data (`yc.cqrs-c@c111bf8`): antes respondia `200` e a projeção falhava ao gravar.
+  - **2026-09-10:** cópia do modelo em memória, por até uma hora, desligada em teste; a doc mandava invalidar as duas chaves.
+  - **2026-09-09:** em `amd64-260909`, sem o `b`, a entity com recorte pela rota interna e a consulta sem credencial davam
+    `403`; a partir de `amd64-260909b`, não.
+  - **2026-09-05:** a checagem de papel passou a vir antes do br-service. **2026-10-01:** papel fora de `roles.read` deixou
+    de responder `204`. **Até `amd64-260913c`:** o agregado devolvia a data como o cliente mandou.
+
+## 1.128 — 2026-10-31
+
+- **persistence-q e persistence-crs: `400` por valor fora da forma** nas listas de erro (`persistence-q/erros.md`,
+  `persistence-q/endpoints/consulta.md`, `persistence-crs/endpoints/remocao-por-predicado.md`).
+
+## 1.127 — 2026-10-31
+
+- **persistence-q: valor no critério em teste** desde 15:32:30Z (`yc-interpreter:amd64-9547df7-3c3a`, `ufrn.loco3@d023c54`,
+  infra#61). Em produção, ainda não.
+
+## 1.126 — 2026-10-31
+
+- **persistence-q: valor no critério** (`query-controls.md`). Em atributo numérico ou booleano, valor de outra forma é
+  `400`; em texto, a aspa simples é só um caractere do valor (`ufrn.loco3`, interpreter#5). Ainda não implantado.
+
+## 1.125 — 2026-10-31
+
+- **persistence-crs: snapshot do agregado em teste** desde 14:18:13Z (`yc-interpreter:amd64-69fa484-7460`,
+  `yc.cqrs-c@a3e1275`, `yc.persistence@05c5481`, infra#59). Em produção, ainda não.
+
+## 1.124 — 2026-10-31
+
+- **persistence-crs: snapshot do agregado** (`spec/model-format.md` §Snapshot do agregado,
+  `endpoints/agregado-leitura.md`). O que acontece ao mudar a configuração e o modelo, e o que `/history` e o feed
+  leem. A leitura de agregado aponta para a seção, e o `/history` diz que devolve todos os eventos, sem paginação.
+
+## 1.123 — 2026-10-31
+
+- **persistence-crs: chave `snapshot` no modelo** (`persistence-crs/spec/model-format.md` §Snapshot do agregado).
+  Configuração por tenant, dentro de `<org>.<projeto>`. O motor que a lê (`yc.cqrs-c@a3e1275`,
+  `yc.persistence@05c5481`) ainda não está implantado. `llms-full.txt` recebe a seção.
 
 ## 1.122 — 2026-10-31
 
@@ -13687,3 +14365,4 @@ Primeira versão consolidada da documentação pública para agentes de IA.
 
 > Para regenerar `llms-full.txt` após editar qualquer `.md`, concatene os arquivos na ordem do
 > `llms.txt`.
+
