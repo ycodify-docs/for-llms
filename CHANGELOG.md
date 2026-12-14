@@ -11,7 +11,8 @@
   na organização da URL, e que o project seja dela. O pacote traz só caminhos que começam pelo project. Todo ato e toda
   recusa ficam no [log](br-service/endpoints/logs.md#atos-de-implantação). Ver
   [implantar processadores](br-service/endpoints/processors-deploy.md). Pedido em `yc-platform-v3/br-service#7`; código em
-  `br-service@063865b`. Ainda sem deploy.
+  `br-service@e511db6`. Em produção desde 2026-12-14T18:15:51Z, segundo a infra (`infra#278`). O `DELETE` ainda não passa
+  pelo gateway (`infra#276`).
 
 ## 1.150 — 2026-11-07
 
