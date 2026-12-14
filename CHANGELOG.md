@@ -2,6 +2,13 @@
 
 > Histórico de revisões desta documentação. Datas em formato `AAAA-MM-DD`.
 
+## 1.156 — 2026-12-14
+
+- **br-service: o project `protocolo` de cada organização fica reservado à plataforma.** Publicar, remover ou desfazer
+  nele com a credencial de um aplicativo passa a responder `403`, `tipo: ProjectReservado`, sem mudar nada. Os outros
+  projects seguem iguais. Ver [implantar processadores](br-service/endpoints/processors-deploy.md#o-project-protocolo-é-da-plataforma).
+  Pedido em `yc-platform-v3/br-service#8`. Ainda sem deploy.
+
 ## 1.155 — 2026-12-14
 
 - **br-service: publicar processadores passa a ser por project, e nunca remove.** ⚠️ **Muda a URL.** Publicar é
