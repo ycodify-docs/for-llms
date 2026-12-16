@@ -8840,6 +8840,13 @@ As credenciais não bastam. O serviço confere, nesta ordem:
 
 Se não for possível conferir o project, a resposta é `503` e **nada é publicado**.
 
+### O project `protocolo` é da plataforma
+
+Em toda organização, o project **`protocolo`** guarda as regras da própria plataforma. Elas só mudam pelo painel dela, e
+cada mudança é aprovada com a passkey de um `API_MASTER` da organização. Um pedido sem essa aprovação recebe `403`,
+`tipo: AprovacaoNecessaria`; nada muda, e a tentativa fica no [log](logs.md#atos-de-implantação). Não dê esse nome a um
+project do seu aplicativo.
+
 ## Publicar
 
 ### Corpo
@@ -9017,6 +9024,8 @@ Corpo: `{ status, mensagem, tipo }`, com a lista indicada quando houver. Catálo
 | `401` **da borda** | `missing_forger_credential` | `X-Forger-Credential` ausente: o pedido não chega ao serviço |
 | `401` | `NaoAutorizado` | credencial do serviço ausente ou incorreta, ou token ausente, expirado ou inválido |
 | `403` | `Proibido` | sem o papel na organização da URL, ou o project não é dela |
+| `403` | `AprovacaoNecessaria` | o project é da plataforma, e falta a aprovação por passkey, ou ela não vale: ver [o project `protocolo`](#o-project-protocolo-é-da-plataforma) |
+| `409` | `SemQuemAprove` | a mudança deixaria o `protocolo` sem nenhum `API_MASTER` que aprove a seguinte |
 | `404` | `NaoEncontrado` | o arquivo a remover, ou o backup, não existe |
 | `409` | `RotasSumiriam` | a mudança tiraria do ar rota que ninguém pediu para tirar: listas em `rotas` e `motivos`. **Já foi desfeita** |
 | `409` | `MudouDepois` · `BackupIncompleto` · `BackupDaOrganizacao` | ver [desfazer](#desfazer) |
@@ -12362,6 +12371,14 @@ onde veio:** na issue.
 
 > Histórico de revisões desta documentação. Datas em formato `AAAA-MM-DD`.
 
+## 1.156 — 2026-12-16
+
+- **br-service: o project `protocolo` de cada organização fica reservado à plataforma.** Publicar, remover ou desfazer
+  nele exige, desde 2026-12-16, a aprovação de um `API_MASTER`, com passkey, no painel. Sem ela: `403`,
+  `tipo: AprovacaoNecessaria`, sem mudar nada. Os outros projects seguem iguais. Ver
+  [implantar processadores](br-service/endpoints/processors-deploy.md#o-project-protocolo-é-da-plataforma).
+  Pedido em `yc-platform-v3/br-service#8`.
+
 ## 1.155 — 2026-12-14
 
 - **br-service: publicar processadores passa a ser por project, e nunca remove.** ⚠️ **Muda a URL.** Publicar é
@@ -12371,8 +12388,8 @@ onde veio:** na issue.
   na organização da URL, e que o project seja dela. O pacote traz só caminhos que começam pelo project. Todo ato e toda
   recusa ficam no [log](br-service/endpoints/logs.md#atos-de-implantação). Ver
   [implantar processadores](br-service/endpoints/processors-deploy.md). Pedido em `yc-platform-v3/br-service#7`; código em
-  `br-service@e511db6`. Em produção desde 2026-12-14T18:15:51Z, segundo a infra (`infra#278`). O `DELETE` ainda não passa
-  pelo gateway (`infra#276`).
+  `br-service@e511db6`. Em produção desde 2026-12-14T18:15:51Z, segundo a infra (`infra#278`). O `DELETE` passa
+  pelo gateway desde 2026-12-14T18:22:09Z, também segundo ela (`infra#276`).
 
 ## 1.154 — 2026-12-12
 

@@ -70,6 +70,13 @@ As credenciais não bastam. O serviço confere, nesta ordem:
 
 Se não for possível conferir o project, a resposta é `503` e **nada é publicado**.
 
+### O project `protocolo` é da plataforma
+
+Em toda organização, o project **`protocolo`** guarda as regras da própria plataforma. Elas só mudam pelo painel dela, e
+cada mudança é aprovada com a passkey de um `API_MASTER` da organização. Um pedido sem essa aprovação recebe `403`,
+`tipo: AprovacaoNecessaria`; nada muda, e a tentativa fica no [log](logs.md#atos-de-implantação). Não dê esse nome a um
+project do seu aplicativo.
+
 ## Publicar
 
 ### Corpo
@@ -247,6 +254,8 @@ Corpo: `{ status, mensagem, tipo }`, com a lista indicada quando houver. Catálo
 | `401` **da borda** | `missing_forger_credential` | `X-Forger-Credential` ausente: o pedido não chega ao serviço |
 | `401` | `NaoAutorizado` | credencial do serviço ausente ou incorreta, ou token ausente, expirado ou inválido |
 | `403` | `Proibido` | sem o papel na organização da URL, ou o project não é dela |
+| `403` | `AprovacaoNecessaria` | o project é da plataforma, e falta a aprovação por passkey, ou ela não vale: ver [o project `protocolo`](#o-project-protocolo-é-da-plataforma) |
+| `409` | `SemQuemAprove` | a mudança deixaria o `protocolo` sem nenhum `API_MASTER` que aprove a seguinte |
 | `404` | `NaoEncontrado` | o arquivo a remover, ou o backup, não existe |
 | `409` | `RotasSumiriam` | a mudança tiraria do ar rota que ninguém pediu para tirar: listas em `rotas` e `motivos`. **Já foi desfeita** |
 | `409` | `MudouDepois` · `BackupIncompleto` · `BackupDaOrganizacao` | ver [desfazer](#desfazer) |

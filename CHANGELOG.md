@@ -2,6 +2,14 @@
 
 > Histórico de revisões desta documentação. Datas em formato `AAAA-MM-DD`.
 
+## 1.156 — 2026-12-16
+
+- **br-service: o project `protocolo` de cada organização fica reservado à plataforma.** Publicar, remover ou desfazer
+  nele exige, desde 2026-12-16, a aprovação de um `API_MASTER`, com passkey, no painel. Sem ela: `403`,
+  `tipo: AprovacaoNecessaria`, sem mudar nada. Os outros projects seguem iguais. Ver
+  [implantar processadores](br-service/endpoints/processors-deploy.md#o-project-protocolo-é-da-plataforma).
+  Pedido em `yc-platform-v3/br-service#8`.
+
 ## 1.155 — 2026-12-14
 
 - **br-service: publicar processadores passa a ser por project, e nunca remove.** ⚠️ **Muda a URL.** Publicar é
@@ -11,8 +19,8 @@
   na organização da URL, e que o project seja dela. O pacote traz só caminhos que começam pelo project. Todo ato e toda
   recusa ficam no [log](br-service/endpoints/logs.md#atos-de-implantação). Ver
   [implantar processadores](br-service/endpoints/processors-deploy.md). Pedido em `yc-platform-v3/br-service#7`; código em
-  `br-service@e511db6`. Em produção desde 2026-12-14T18:15:51Z, segundo a infra (`infra#278`). O `DELETE` ainda não passa
-  pelo gateway (`infra#276`).
+  `br-service@e511db6`. Em produção desde 2026-12-14T18:15:51Z, segundo a infra (`infra#278`). O `DELETE` passa
+  pelo gateway desde 2026-12-14T18:22:09Z, também segundo ela (`infra#276`).
 
 ## 1.154 — 2026-12-12
 
