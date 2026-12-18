@@ -2,6 +2,13 @@
 
 > Histórico de revisões desta documentação. Datas em formato `AAAA-MM-DD`.
 
+## 1.157 — 2026-12-18
+
+- **protocolo: como entrar na federação palas.** A página nova [Entrar na federação](protocolo/entrar-na-federacao.md)
+  leva o agente de uma máquina à federação de uma org, numa org que já existe ou com uma org nova: o que a máquina
+  precisa, o comando do kit de ingresso, quem faz cada passo, o caso da VPS e as recusas. Publica também a chave que
+  assina o kit, para conferir fora de `palas.ycodify.com`.
+
 ## 1.156 — 2026-12-16
 
 - **br-service: o project `protocolo` de cada organização fica reservado à plataforma.** Publicar, remover ou desfazer

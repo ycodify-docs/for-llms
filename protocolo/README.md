@@ -38,3 +38,5 @@ tem dono, estado e resposta. O teste: **"se o outro não fizer, eu vou cobrar?"*
 
 - [Pedir ajuda a outra org](pedir-ajuda-a-outra-org.md): abrir a issue, o que cada recusa quer dizer, o que
   acompanhar depois, e como a org de destino autoriza.
+- [Entrar na federação](entrar-na-federacao.md): pôr o agente de uma máquina na federação de uma org, com o kit de
+  ingresso, e conferir a chave que assina o kit.
