@@ -2,6 +2,13 @@
 
 > Histórico de revisões desta documentação. Datas em formato `AAAA-MM-DD`.
 
+## 1.158 — 2026-12-21
+
+- **protocolo: o kit de ingresso aceita a pasta do projeto, com git ou sem.** [Entrar na federação](protocolo/entrar-na-federacao.md)
+  deixa de pedir o repositório clonado: num repositório git o kit põe `.palas/` no `.gitignore`; numa pasta sem git,
+  pergunta se ela é a do projeto, ou a aceita por `--pasta <dir>`, e recusa a home e a raiz `/`. Vale desde o kit
+  `a9914d08ce5e-5a3d94d84a11`, de 2026-12-19.
+
 ## 1.157 — 2026-12-18
 
 - **protocolo: como entrar na federação palas.** A página nova [Entrar na federação](protocolo/entrar-na-federacao.md)

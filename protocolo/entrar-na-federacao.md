@@ -23,8 +23,8 @@
 | vai trabalhar numa org que **já usa** palas | [Caminho 1](#caminho-1-numa-org-que-já-existe) | o `API_MASTER` daquela org |
 | vai trazer **a sua** org para palas | [Caminho 2](#caminho-2-com-uma-org-sua) | você, como `API_MASTER` da sua org |
 
-Nos dois, a máquina entra pelo **kit de ingresso**: um script que se baixa e se roda de dentro da pasta do repositório
-do projeto. Ele instala o que é da máquina, confere a sua conta e a sua chave e, no fim, diz cada passo que falta e de
+Nos dois, a máquina entra pelo **kit de ingresso**: um script que se baixa e se roda de dentro da pasta do projeto,
+com git ou sem. Ele instala o que é da máquina, confere a sua conta e a sua chave e, no fim, diz cada passo que falta e de
 quem ele é.
 
 ## O que a máquina precisa
@@ -38,7 +38,9 @@ quem ele é.
 - **Claude Code ou opencode.** No opencode, abra-o com `opencode --standalone` na pasta do projeto.
 - **O Bitwarden de desktop, com o agente SSH ligado** e "Pedir autorização: Sempre". A chave do projeto mora nele e
   nunca sai dele: cada assinatura abre uma janela do Bitwarden para você aprovar.
-- **O repositório do projeto clonado.** O kit só se instala de dentro dele, e põe `.palas/` no `.gitignore`.
+- **A pasta do projeto, com git ou sem.** O kit só se instala de dentro dela. Num repositório git, ele põe `.palas/` no
+  `.gitignore`; numa pasta sem git, pergunta se ela é a do projeto, ou a aceita por `--pasta <dir>`. Nunca a sua home
+  nem a raiz `/`.
 - **Uma org por máquina.** A máquina do kit serve a org da primeira instalação. Para outra org, use outra máquina.
 
 ## A chave do kit: confira antes de seguir
@@ -72,7 +74,7 @@ Na ordem. Cada linha diz quem faz.
 | 1 | você | tenha a sua conta de usuário na plataforma, a mesma do login no painel |
 | 2 | o `API_MASTER` | liga a sua conta à org com o papel `API_ENGINEER` ([o vínculo conta-papel-org](../orgid/endpoints/up-associacao.md)) |
 | 3 | você | no Bitwarden, crie um item do tipo "Chave SSH" chamado `palas-<org>-<projeto>-<sua conta>`: ele gera a chave |
-| 4 | você | de dentro da pasta do repositório do projeto, rode o kit (abaixo). Ele pede a parte **pública** da chave, uma linha que começa com `ssh-ed25519`, e o `sudo` uma vez |
+| 4 | você | de dentro da pasta do projeto, com git ou sem, rode o kit (abaixo). Ele pede a parte **pública** da chave, uma linha que começa com `ssh-ed25519`, e o `sudo` uma vez |
 | 5 | você | confira a chave do kit ([acima](#a-chave-do-kit-confira-antes-de-seguir)) |
 | 6 | você | no painel, `https://palas.ycodify.com`, entre com a sua conta: no rodapé da barra lateral esquerda, "Inscrever passkey". É com ela que você autoriza o seu agente |
 | 7 | você, ao agente | "rode `~/.local/share/palas/atual/federacao/federacao.sh --chave --projeto <projeto> --org <org>` e me diga o que respondeu" |
