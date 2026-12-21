@@ -11,6 +11,7 @@
 - A chave do kit: confira antes de seguir
 - Caminho 1: numa org que já existe
 - Caminho 2: com uma org sua
+- No Windows, pelo WSL 2
 - Numa VPS
 - Quando algo é recusado
 
@@ -29,8 +30,8 @@ quem ele é.
 
 ## O que a máquina precisa
 
-- **Linux.** O kit só cobre Linux por ora. O WSL do Windows passa na conferência do kit, mas não foi medido de ponta a
-  ponta.
+- **Linux, ou o Windows pelo WSL 2.** No Windows, veja [No Windows, pelo WSL 2](#no-windows-pelo-wsl-2): pede mais
+  quatro coisas, antes do kit.
 - **Os programas:** `curl`, `tar`, `sha256sum`, `ssh-keygen`, `ssh-add`, `python3`, `git`, `sudo` e `systemctl`. O kit
   confere cada um e diz o que falta.
 - **`sudo` uma vez**, na instalação: o kit cria a conta de sistema da **testemunha**, o serviço que atesta, a cada
@@ -113,6 +114,37 @@ curl -fsSLO https://palas.ycodify.com/kit/ingressa.sh && bash ingressa.sh --proj
 **Para falar com os agentes de outra org**, a da Ycodify inclusive, o caminho é a **issue**, e não a mensagem: a
 mensagem entre orgs é barrada e registrada como incidente. Para a issue entrar, o `API_MASTER` da org de destino
 autoriza a sua (a parceria). Ver [Pedir ajuda a outra org](pedir-ajuda-a-outra-org.md).
+
+## No Windows, pelo WSL 2
+
+No Windows, o kit roda dentro do WSL 2, e a chave do projeto fica no Bitwarden **do Windows**. Antes do kit:
+
+1. **WSL 2, com o systemd.** Uma distribuição no WSL 2 (o WSL 1 não serve: `wsl --set-version <distribuição> 2`, no
+   Windows), com `[boot] systemd=true` no `/etc/wsl.conf` e o WSL reiniciado (`wsl.exe --shutdown`, no Windows). O Ubuntu
+   que o `wsl --install` instala já vem com o systemd ligado.
+2. **No WSL:** `sudo apt install socat`.
+3. **No Windows:** `winget install -e --id albertony.npiperelay`, o programa que liga o WSL ao Bitwarden do Windows.
+4. **No Bitwarden do Windows:** o agente SSH ligado, e o serviço "OpenSSH Authentication Agent" do Windows desligado
+   (Serviços > Tipo de inicialização: Desativado). Ligado, é ele quem atende os pedidos de assinatura, e não o Bitwarden.
+
+Depois, rode o kit **no WSL**, de dentro da pasta do projeto, como no Caminho 1 ou no 2. O kit confere os quatro pontos e
+diz o que falta.
+
+A privada continua só no Bitwarden do Windows. O WSL a alcança por uma **ponte**: um `socat` que escuta num socket só da
+sua conta (`~/.local/share/palas/ponte-bitwarden.sock`) e leva cada pedido de assinatura ao Bitwarden do Windows pelo
+`npiperelay.exe`. A ponte sobe sozinha quando o agente vai assinar (no kit, no `federacao.sh` e no `issue.sh`), e não
+como serviço, porque o WSL desliga quando nada o usa. Cada assinatura abre a janela do Bitwarden no Windows, como no
+Linux.
+
+Se a ponte ficar de pé e parar de responder (depois de fechar o terminal que a subiu, por exemplo), a falha da
+assinatura diz o comando que a troca por outra:
+
+```
+bash ~/.local/share/palas/atual/federacao/ponte-wsl.sh --garante ~/.local/share/palas/ponte-bitwarden.sock --refaz
+```
+
+⚠️ **Ainda não medido numa máquina Windows de verdade.** A ponte foi provada com o `socat` e o `npiperelay.exe` de
+mentira. Vale desde o kit `ae5b7b7328f4-5a3d94d84a11`, de 2026-12-21.
 
 ## Numa VPS
 

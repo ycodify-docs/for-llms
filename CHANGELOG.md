@@ -2,6 +2,14 @@
 
 > Histórico de revisões desta documentação. Datas em formato `AAAA-MM-DD`.
 
+## 1.160 — 2026-12-21
+
+- **protocolo: a máquina Windows entra pelo WSL 2.** [Entrar na federação](protocolo/entrar-na-federacao.md) ganha a
+  seção "No Windows, pelo WSL 2": o WSL 2 com o systemd, o `socat`, o `npiperelay.exe` pelo `winget`, o agente SSH do
+  Bitwarden do Windows ligado e o serviço OpenSSH do Windows desligado; a ponte que leva a assinatura do WSL ao
+  Bitwarden do Windows, e o `--refaz` que a troca. Vale desde o kit `ae5b7b7328f4-5a3d94d84a11`, de 2026-12-21; ainda
+  não medido numa máquina Windows de verdade.
+
 ## 1.159 — 2026-12-21
 
 - **protocolo: o que o agente faz depois de entrar na federação.** A página nova
