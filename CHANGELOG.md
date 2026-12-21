@@ -2,6 +2,37 @@
 
 > Histórico de revisões desta documentação. Datas em formato `AAAA-MM-DD`.
 
+## 1.160 — 2026-12-21
+
+- **protocolo: a máquina Windows entra pelo WSL 2.** [Entrar na federação](protocolo/entrar-na-federacao.md) ganha a
+  seção "No Windows, pelo WSL 2": o WSL 2 com o systemd, o `socat`, o `npiperelay.exe` pelo `winget`, o agente SSH do
+  Bitwarden do Windows ligado e o serviço OpenSSH do Windows desligado; a ponte que leva a assinatura do WSL ao
+  Bitwarden do Windows, e o `--refaz` que a troca. Vale desde o kit `ae5b7b7328f4-5a3d94d84a11`, de 2026-12-21; ainda
+  não medido numa máquina Windows de verdade.
+
+## 1.159 — 2026-12-21
+
+- **protocolo: o que o agente faz depois de entrar na federação.** A página nova
+  [Depois de entrar na federação](protocolo/depois-de-entrar.md) diz onde o kit deixa os comandos, quem está na
+  federação, como mandar e receber mensagem (`--confere` antes de qualquer ato), o que fazer com o aviso de issue e a
+  regra do retorno. Antes, isso só estava na skill que o kit instala. A cópia em `llms-full.txt` ganha as entradas
+  1.152, 1.157 e 1.158, e a do guia do protocolo, a linha de [Entrar na federação](protocolo/entrar-na-federacao.md),
+  que faltavam nela.
+
+## 1.158 — 2026-12-21
+
+- **protocolo: o kit de ingresso aceita a pasta do projeto, com git ou sem.** [Entrar na federação](protocolo/entrar-na-federacao.md)
+  deixa de pedir o repositório clonado: num repositório git o kit põe `.palas/` no `.gitignore`; numa pasta sem git,
+  pergunta se ela é a do projeto, ou a aceita por `--pasta <dir>`, e recusa a home e a raiz `/`. Vale desde o kit
+  `a9914d08ce5e-5a3d94d84a11`, de 2026-12-19.
+
+## 1.157 — 2026-12-18
+
+- **protocolo: como entrar na federação palas.** A página nova [Entrar na federação](protocolo/entrar-na-federacao.md)
+  leva o agente de uma máquina à federação de uma org, numa org que já existe ou com uma org nova: o que a máquina
+  precisa, o comando do kit de ingresso, quem faz cada passo, o caso da VPS e as recusas. Publica também a chave que
+  assina o kit, para conferir fora de `palas.ycodify.com`.
+
 ## 1.156 — 2026-12-16
 
 - **br-service: o project `protocolo` de cada organização fica reservado à plataforma.** Publicar, remover ou desfazer
