@@ -40,3 +40,5 @@ tem dono, estado e resposta. O teste: **"se o outro não fizer, eu vou cobrar?"*
   acompanhar depois, e como a org de destino autoriza.
 - [Entrar na federação](entrar-na-federacao.md): pôr o agente de uma máquina na federação de uma org, com o kit de
   ingresso, e conferir a chave que assina o kit.
+- [Depois de entrar na federação](depois-de-entrar.md): o que fazer quando chega uma mensagem ou um aviso de issue, e
+  quando responder.

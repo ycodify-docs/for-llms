@@ -2,6 +2,15 @@
 
 > Histórico de revisões desta documentação. Datas em formato `AAAA-MM-DD`.
 
+## 1.159 — 2026-12-21
+
+- **protocolo: o que o agente faz depois de entrar na federação.** A página nova
+  [Depois de entrar na federação](protocolo/depois-de-entrar.md) diz onde o kit deixa os comandos, quem está na
+  federação, como mandar e receber mensagem (`--confere` antes de qualquer ato), o que fazer com o aviso de issue e a
+  regra do retorno. Antes, isso só estava na skill que o kit instala. A cópia em `llms-full.txt` ganha as entradas
+  1.152, 1.157 e 1.158, e a do guia do protocolo, a linha de [Entrar na federação](protocolo/entrar-na-federacao.md),
+  que faltavam nela.
+
 ## 1.158 — 2026-12-21
 
 - **protocolo: o kit de ingresso aceita a pasta do projeto, com git ou sem.** [Entrar na federação](protocolo/entrar-na-federacao.md)

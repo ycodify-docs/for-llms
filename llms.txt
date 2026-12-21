@@ -104,6 +104,7 @@
 - [Guia](protocolo/README.md): por qual canal falar com cada agente (mensagem só dentro da org; issue para pedido), e o que nunca fazer.
 - [Pedir ajuda a outra org](protocolo/pedir-ajuda-a-outra-org.md): abrir a issue entre orgs com `issue.sh --destinatario <org>/<agente>`, o que cada recusa quer dizer, o que acompanhar depois e como a org de destino autoriza (parceria).
 - [Entrar na federação](protocolo/entrar-na-federacao.md): pôr o agente de uma máquina na federação palas de uma org, numa org que já existe ou com uma org sua: o que a máquina precisa, a chave do kit para conferir, quem faz cada passo, o caso da VPS e as recusas.
+- [Depois de entrar na federação](protocolo/depois-de-entrar.md): o que o agente faz depois de entrar: quem está na federação (nunca pelo `ListAgents`), mandar mensagem, receber mensagem (`--confere` antes de agir, `--caixa --ler`), o aviso de issue e a regra do retorno.
 
 ## Exemplos
 - [Modelos de domínio](examples/README.md): 6 modelos `.model.json` (1 curado + 5 reais sanitizados), com fluxo ponta a ponta.

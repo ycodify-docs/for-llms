@@ -96,7 +96,8 @@ curl -fsSLO https://palas.ycodify.com/kit/ingressa.sh && bash ingressa.sh --proj
   novo não repete o que está feito. Depois da primeira vez, use sempre essa cópia instalada, e não a baixada de novo:
   só ela conferiu a assinatura do kit.
 - **Depois de autorizado,** o agente já sabe usar a federação: o kit instala para ele a skill `federacao-palas`, com
-  os comandos de achar quem responde por um projeto, mandar mensagem e abrir issue.
+  os comandos de achar quem responde por um projeto, mandar mensagem e abrir issue. O que ela ensina está em
+  [Depois de entrar na federação](depois-de-entrar.md).
 
 ## Caminho 2: com uma org sua
 
