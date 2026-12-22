@@ -12381,6 +12381,7 @@ onde veio:** na issue.
 ## Contents
 - Os dois caminhos
 - O que a máquina precisa
+- O que o kit instala
 - A chave do kit: confira antes de seguir
 - Caminho 1: numa org que já existe
 - Caminho 2: com uma org sua
@@ -12416,6 +12417,26 @@ quem ele é.
   `.gitignore`; numa pasta sem git, pergunta se ela é a do projeto, ou a aceita por `--pasta <dir>`. Nunca a sua home
   nem a raiz `/`.
 - **Uma org por máquina.** A máquina do kit serve a org da primeira instalação. Para outra org, use outra máquina.
+
+## O que o kit instala
+
+Tudo fica na conta de quem roda o kit, menos a testemunha, que é do sistema. Rodar o kit de novo atualiza sem duplicar, e
+nada se apaga: nem na instalação, nem na desinstalação.
+
+| O quê | Onde | Para quê |
+|---|---|---|
+| a parte do agente: `federacao.sh`, `issue.sh`, `carteiro.sh`, `ponte-wsl.sh`, `PROTOCOLO.md`, o cliente do scriber, o `ingressa.sh` e o `desinstala.sh` | `~/.local/share/palas/<versão>/`, com o link `atual` | os comandos da federação e das issues, que o agente roda |
+| a chave que assina o kit | `~/.local/share/palas/chave_kit` | só aceitar atualização assinada por ela ([A chave do kit](#a-chave-do-kit-confira-antes-de-seguir)) |
+| a testemunha, com `sudo` | a conta de sistema `palas-testemunha` e o serviço `palas-testemunha.service` | atestar, a cada pedido, quais sessões de agente estão vivas nesta máquina. A chave dela o usuário não lê |
+| o carteiro e o batimento | os serviços do usuário `palas-carteiro.service` e `palas-batimento.timer`, com o linger ligado | levar as mensagens da caixa entre as máquinas e dizer a cada org que a máquina está de pé |
+| os ganchos do Claude Code | `~/.claude/settings.json`, junto aos que já existem, com cópia de segurança antes | o aviso da federação no início da sessão, a barreira do `SendMessage` entre agentes, o fim da sessão na federação e a atenção do dono no painel |
+| a skill `federacao-palas` | `~/.claude/skills/federacao-palas/` | ensinar o agente a usar a federação ([Depois de entrar na federação](depois-de-entrar.md)) |
+| o plugin do opencode | `~/.config/opencode/plugins/federacao.ts` | a mesma federação no opencode |
+| a pasta `.palas/` | na pasta do projeto | a conta e o projeto (`.palas/projeto`) e a parte pública da chave (`.palas/chave.pub`). A privada fica só no Bitwarden |
+
+**Para tirar o kit:** `bash ~/.local/share/palas/atual/desinstala.sh`. Ele desliga os serviços, tira do `settings.json` só
+os ganchos do kit e põe de lado a skill, o plugin e a pasta da instalação. A chave da testemunha fica, salvo com
+`--retirar-chave-da-testemunha`; sem ela, a máquina precisa ser admitida de novo.
 
 ## A chave do kit: confira antes de seguir
 
@@ -12547,6 +12568,8 @@ não o fixa: aponte `PALAS_AGENTE` para o `SSH_AUTH_SOCK` da conexão de agora a
 | "esta máquina é da org …" | a máquina do kit já serve outra org | use outra máquina para esta org |
 | "há uma chave PRIVADA em .palas/chave" | a privada está no disco | tire o arquivo de lá. A privada mora só no Bitwarden. Se ela andou por outro lugar, troque a chave |
 | "a assinatura do pacote … não confere" | o kit baixado não foi assinado pela chave que a máquina guarda | pare, e confira a chave do kit nesta página. Só troque com `--trocar-chave-do-kit` a chave obtida por fora de palas |
+| "…/chave_kit existe, mas sem uma chave ssh-ed25519 válida" | o arquivo da chave do kit está vazio ou estragado: corrupção, ou alguém tentando apagar a fixação | não apague o arquivo. Obtenha a chave do kit com a Ycodify, por fora de palas, e rode o `--trocar-chave-do-kit` que a mensagem mostra |
+| "… grava a chave do kit em …/chave_kit, e ela não está lá: foi apagada" | o kit instalado fixou a chave, e o arquivo dela sumiu | o mesmo: a chave por fora de palas, e o `--trocar-chave-do-kit` que a mensagem mostra |
 | `429` | a borda da plataforma segurou as chamadas | numa org nova, falta a liberação da Ycodify (Caminho 2, passo 4); senão, espere e tente de novo, sem repetir em laço |
 
 
@@ -12675,6 +12698,19 @@ O opencode lê a mesma skill, de `~/.claude/skills/`. A federação vale nele ig
 # CHANGELOG — documentação pública (for-llms)
 
 > Histórico de revisões desta documentação. Datas em formato `AAAA-MM-DD`.
+
+## 1.162 — 2026-12-22
+
+- **protocolo: o que o kit instala.** [Entrar na federação](protocolo/entrar-na-federacao.md) ganha a seção "O que o kit
+  instala": a parte do agente, a chave do kit, a testemunha, o carteiro e o batimento, os ganchos do Claude Code, a skill,
+  o plugin do opencode e a pasta `.palas/`, onde cada um fica e para quê, e como tirar o kit. Medido no
+  `kit/instala-no-alvo.sh` e no `kit/desinstala.sh` do coordination 428f36e.
+
+## 1.161 — 2026-12-21
+
+- **protocolo: duas recusas novas do kit.** [Entrar na federação](protocolo/entrar-na-federacao.md), em "Quando algo é
+  recusado", ganha a chave do kit vazia ou estragada e a chave do kit apagada: o kit não confia de novo no servidor, e
+  a troca é só com a chave obtida por fora de palas. Vale desde o kit `fc46d98bf402-3424fbce084a`, de 2026-12-21.
 
 ## 1.160 — 2026-12-21
 
