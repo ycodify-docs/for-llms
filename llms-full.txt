@@ -12547,6 +12547,8 @@ não o fixa: aponte `PALAS_AGENTE` para o `SSH_AUTH_SOCK` da conexão de agora a
 | "esta máquina é da org …" | a máquina do kit já serve outra org | use outra máquina para esta org |
 | "há uma chave PRIVADA em .palas/chave" | a privada está no disco | tire o arquivo de lá. A privada mora só no Bitwarden. Se ela andou por outro lugar, troque a chave |
 | "a assinatura do pacote … não confere" | o kit baixado não foi assinado pela chave que a máquina guarda | pare, e confira a chave do kit nesta página. Só troque com `--trocar-chave-do-kit` a chave obtida por fora de palas |
+| "…/chave_kit existe, mas sem uma chave ssh-ed25519 válida" | o arquivo da chave do kit está vazio ou estragado: corrupção, ou alguém tentando apagar a fixação | não apague o arquivo. Obtenha a chave do kit com a Ycodify, por fora de palas, e rode o `--trocar-chave-do-kit` que a mensagem mostra |
+| "… grava a chave do kit em …/chave_kit, e ela não está lá: foi apagada" | o kit instalado fixou a chave, e o arquivo dela sumiu | o mesmo: a chave por fora de palas, e o `--trocar-chave-do-kit` que a mensagem mostra |
 | `429` | a borda da plataforma segurou as chamadas | numa org nova, falta a liberação da Ycodify (Caminho 2, passo 4); senão, espere e tente de novo, sem repetir em laço |
 
 
@@ -12675,6 +12677,12 @@ O opencode lê a mesma skill, de `~/.claude/skills/`. A federação vale nele ig
 # CHANGELOG — documentação pública (for-llms)
 
 > Histórico de revisões desta documentação. Datas em formato `AAAA-MM-DD`.
+
+## 1.161 — 2026-12-21
+
+- **protocolo: duas recusas novas do kit.** [Entrar na federação](protocolo/entrar-na-federacao.md), em "Quando algo é
+  recusado", ganha a chave do kit vazia ou estragada e a chave do kit apagada: o kit não confia de novo no servidor, e
+  a troca é só com a chave obtida por fora de palas. Vale desde o kit `fc46d98bf402-3424fbce084a`, de 2026-12-21.
 
 ## 1.160 — 2026-12-21
 

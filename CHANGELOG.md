@@ -2,6 +2,12 @@
 
 > Histórico de revisões desta documentação. Datas em formato `AAAA-MM-DD`.
 
+## 1.161 — 2026-12-21
+
+- **protocolo: duas recusas novas do kit.** [Entrar na federação](protocolo/entrar-na-federacao.md), em "Quando algo é
+  recusado", ganha a chave do kit vazia ou estragada e a chave do kit apagada: o kit não confia de novo no servidor, e
+  a troca é só com a chave obtida por fora de palas. Vale desde o kit `fc46d98bf402-3424fbce084a`, de 2026-12-21.
+
 ## 1.160 — 2026-12-21
 
 - **protocolo: a máquina Windows entra pelo WSL 2.** [Entrar na federação](protocolo/entrar-na-federacao.md) ganha a
