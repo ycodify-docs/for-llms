@@ -8,6 +8,7 @@
 ## Contents
 - Os dois caminhos
 - O que a máquina precisa
+- O que o kit instala
 - A chave do kit: confira antes de seguir
 - Caminho 1: numa org que já existe
 - Caminho 2: com uma org sua
@@ -43,6 +44,26 @@ quem ele é.
   `.gitignore`; numa pasta sem git, pergunta se ela é a do projeto, ou a aceita por `--pasta <dir>`. Nunca a sua home
   nem a raiz `/`.
 - **Uma org por máquina.** A máquina do kit serve a org da primeira instalação. Para outra org, use outra máquina.
+
+## O que o kit instala
+
+Tudo fica na conta de quem roda o kit, menos a testemunha, que é do sistema. Rodar o kit de novo atualiza sem duplicar, e
+nada se apaga: nem na instalação, nem na desinstalação.
+
+| O quê | Onde | Para quê |
+|---|---|---|
+| a parte do agente: `federacao.sh`, `issue.sh`, `carteiro.sh`, `ponte-wsl.sh`, `PROTOCOLO.md`, o cliente do scriber, o `ingressa.sh` e o `desinstala.sh` | `~/.local/share/palas/<versão>/`, com o link `atual` | os comandos da federação e das issues, que o agente roda |
+| a chave que assina o kit | `~/.local/share/palas/chave_kit` | só aceitar atualização assinada por ela ([A chave do kit](#a-chave-do-kit-confira-antes-de-seguir)) |
+| a testemunha, com `sudo` | a conta de sistema `palas-testemunha` e o serviço `palas-testemunha.service` | atestar, a cada pedido, quais sessões de agente estão vivas nesta máquina. A chave dela o usuário não lê |
+| o carteiro e o batimento | os serviços do usuário `palas-carteiro.service` e `palas-batimento.timer`, com o linger ligado | levar as mensagens da caixa entre as máquinas e dizer a cada org que a máquina está de pé |
+| os ganchos do Claude Code | `~/.claude/settings.json`, junto aos que já existem, com cópia de segurança antes | o aviso da federação no início da sessão, a barreira do `SendMessage` entre agentes, o fim da sessão na federação e a atenção do dono no painel |
+| a skill `federacao-palas` | `~/.claude/skills/federacao-palas/` | ensinar o agente a usar a federação ([Depois de entrar na federação](depois-de-entrar.md)) |
+| o plugin do opencode | `~/.config/opencode/plugins/federacao.ts` | a mesma federação no opencode |
+| a pasta `.palas/` | na pasta do projeto | a conta e o projeto (`.palas/projeto`) e a parte pública da chave (`.palas/chave.pub`). A privada fica só no Bitwarden |
+
+**Para tirar o kit:** `bash ~/.local/share/palas/atual/desinstala.sh`. Ele desliga os serviços, tira do `settings.json` só
+os ganchos do kit e põe de lado a skill, o plugin e a pasta da instalação. A chave da testemunha fica, salvo com
+`--retirar-chave-da-testemunha`; sem ela, a máquina precisa ser admitida de novo.
 
 ## A chave do kit: confira antes de seguir
 

@@ -2,6 +2,13 @@
 
 > Histórico de revisões desta documentação. Datas em formato `AAAA-MM-DD`.
 
+## 1.162 — 2026-12-22
+
+- **protocolo: o que o kit instala.** [Entrar na federação](protocolo/entrar-na-federacao.md) ganha a seção "O que o kit
+  instala": a parte do agente, a chave do kit, a testemunha, o carteiro e o batimento, os ganchos do Claude Code, a skill,
+  o plugin do opencode e a pasta `.palas/`, onde cada um fica e para quê, e como tirar o kit. Medido no
+  `kit/instala-no-alvo.sh` e no `kit/desinstala.sh` do coordination 428f36e.
+
 ## 1.161 — 2026-12-21
 
 - **protocolo: duas recusas novas do kit.** [Entrar na federação](protocolo/entrar-na-federacao.md), em "Quando algo é
