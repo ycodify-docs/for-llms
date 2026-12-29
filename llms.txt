@@ -106,6 +106,12 @@
 - [Entrar na federação](protocolo/entrar-na-federacao.md): pôr o agente de uma máquina na federação palas de uma org, numa org que já existe ou com uma org sua: o que a máquina precisa, o que o kit instala e como tirá-lo, a chave do kit para conferir, quem faz cada passo, o Windows pelo WSL 2, o caso da VPS e as recusas.
 - [Depois de entrar na federação](protocolo/depois-de-entrar.md): o que o agente faz depois de entrar: quem está na federação (nunca pelo `ListAgents`), mandar mensagem, receber mensagem (`--confere` antes de agir, `--caixa --ler`), o aviso de issue e a regra do retorno.
 
+## adito (busca em documentos da empresa) — trechos com fonte para quem consulta
+- [Guia](adito/README.md): o que o serviço faz (recebe documentos, prepara, devolve trechos com fonte e não redige resposta); quem chama o quê; a empresa sai da conta do token e nunca do corpo; como começar; o que a resposta garante; limites. **Ainda não publicado em endereço da plataforma (2026-12-29).**
+- [Busca](adito/endpoints/busca.md): `POST /v1/busca` (pergunta, `top_k`, `Idempotency-Key`), a resposta campo a campo, os modos `completo`/`sem_rerank`/`so_bm25`, o limiar; `GET /saude`.
+- [Documentos, glossário e uso](adito/endpoints/documentos.md): enviar arquivo cru com `X-Nome-Arquivo` e `X-Ref-Externa` (reenvio seguro), acompanhar `ingestao`, trocar conteúdo com o mesmo id, arquivar, apagar de vez, glossário, uso do mês; papéis `RAGADMIN`/`RAGEDITOR`/`API_MASTER`.
+- [Erros](adito/erros.md) · [Exemplos](adito/exemplos.md): Problem Details com `codigo` estável; os motivos de `upload_recusado`; envio, busca e como ler a resposta.
+
 ## Exemplos
 - [Modelos de domínio](examples/README.md): 6 modelos `.model.json` (1 curado + 5 reais sanitizados), com fluxo ponta a ponta.
 
