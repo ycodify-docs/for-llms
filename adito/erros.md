@@ -8,22 +8,28 @@ Todo erro do Adito vem em `application/problem+json`:
 
 **Decida pelo `codigo`**, que é estável. O `detail` é para leitura humana e pode mudar.
 
-## Na busca (`POST /v1/busca`)
+## Na busca (`POST /v1/busca`) e nas unidades (`/v1/unidades`)
 
 | HTTP | `codigo` | Quando | O que fazer |
 |---|---|---|---|
 | 400 | `requisicao_invalida` | corpo que não é objeto JSON; `pergunta` vazia ou acima de 2.000 caracteres; `top_k` fora de 1 a 20 | corrigir a requisição |
 | 400 | `empresa_no_corpo` | o corpo traz `empresa` ou `grupo` | tirar: a empresa sai da conta |
+| 400 | `filtro_invalido` | `filtro` fora das regras ([busca](endpoints/busca.md#filtro-por-etiqueta)) | corrigir o filtro |
+| 404 | `unidade_desconhecida` | unidade inexistente, de outra empresa, de documento arquivado ou de conteúdo já trocado | pedir as unidades do documento de novo |
 | 401 | `credencial_invalida` | falta o `Authorization: Bearer`; token recusado (expirado, assinatura, emissor); conta não ligada a empresa; conta revogada; conta fora da organização da empresa | refazer o login e usar o `accessTokenEs256`; se persistir, falar com o operador |
-| 429 | `taxa_excedida` | passou do limite de buscas por segundo da conta ou da empresa | esperar os segundos do cabeçalho `Retry-After` |
+| 429 | `taxa_excedida` | passou do limite de chamadas por segundo da conta ou da empresa (vale para todas as rotas `/v1`) | esperar os segundos do cabeçalho `Retry-After` |
 | 503 | `indisponivel` | o banco não respondeu ou passou do prazo; a empresa ainda não tem configuração de busca | tentar de novo; com `Retry-After`, depois desse tempo |
 
-## Na administração (`/admin/v1/…`)
+## Nos documentos (`/v1/documentos` e `/admin/v1/…`)
+
+Nas rotas `/v1/documentos`, valem também o `401` e o `429` da tabela acima; `403` e `empresa_desconhecida` são só do
+`/admin/v1`.
 
 | HTTP | `codigo` | Quando |
 |---|---|---|
 | 400 | `requisicao_invalida` | corpo fora do formato da rota |
 | 400 | `upload_recusado` | arquivo recusado; ver abaixo |
+| 400 | `etiquetas_invalidas` | etiquetas fora das regras ([etiquetas](endpoints/documentos-do-agente.md#etiquetas)) |
 | 401 | `credencial_invalida` · `conta_revogada` | token ausente ou recusado · conta revogada pelo operador |
 | 403 | `sem_papel` | a conta não tem papel do Adito na organização, ou a rota é só do administrador |
 | 404 | `empresa_desconhecida` | empresa inexistente **ou** de outra organização. Os dois casos são indistinguíveis de propósito |

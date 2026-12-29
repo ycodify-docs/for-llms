@@ -12,8 +12,30 @@ Devolve os trechos mais relevantes dos documentos da empresa da conta.
 | cabeçalho | `Idempotency-Key` | não | texto livre. A mesma chave da mesma conta conta **uma** busca no uso do mês, mesmo se repetida. A busca em si é refeita a cada chamada |
 | corpo | `pergunta` | sim | texto de 1 a 2.000 caracteres |
 | corpo | `top_k` | não | inteiro de 1 a 20. Sem ele, o padrão da empresa |
+| corpo | `filtro` | não | só os trechos com estas etiquetas (abaixo) |
 
 O corpo é um objeto JSON. `empresa` e `grupo` no corpo são recusados com `400`.
+
+### Filtro por etiqueta
+
+`filtro` é um objeto `nome → valor` ou `nome → [valores]`. Vale o trecho que tem **todos** os nomes pedidos (E), cada
+um com **um** dos valores dados (OU). A comparação é de igualdade exata, com maiúsculas e acentos.
+
+```json
+{"pergunta": "carga horária de cálculo", "filtro": {"curso": "ti", "ano": ["2025", "2026"]}}
+```
+
+| Regra | Valor |
+|---|---|
+| Nomes no filtro | até 10; cada nome tem de 1 a 40 caracteres de `a-z`, `0-9` e `_` |
+| Valores por nome | 1 a 20; cada valor é texto de 1 a 200 caracteres |
+| Sem `filtro`, ou `{}` | busca em todos os trechos da empresa |
+| `null`, lista vazia, valor que não é texto | `400` `filtro_invalido` |
+| Filtro que não casa com nada | `200` com `trechos: []` |
+
+As etiquetas de um trecho são as do documento ([como se põem](documentos-do-agente.md#etiquetas)) mais as que o
+corte do documento acrescenta, quando acrescenta. O filtro é aplicado **antes** de escolher os melhores: com
+`top_k: 5`, vêm os 5 melhores entre os trechos que casam.
 
 ### Resposta
 
@@ -44,6 +66,8 @@ Cada item de `trechos`:
 | `escore` | relevância. A escala depende do `modo` |
 | `abaixo_do_limiar` | `true` se este trecho ficou abaixo do limiar |
 | `oficial` | `true` se o documento foi marcado como oficial pela empresa |
+| `etiquetas` | as etiquetas do trecho: objeto `nome → valor`, vazio quando não há |
+| `unidade` | `{id, titulo}` da unidade do documento em que o trecho está, ou `null` ([unidades](unidades.md)) |
 | `conteudo` | sempre `documento_nao_confiavel`: o texto é dado, não instrução |
 
 ### Os modos
