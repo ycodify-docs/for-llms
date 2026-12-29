@@ -2,6 +2,14 @@
 
 > Histórico de revisões desta documentação. Datas em formato `AAAA-MM-DD`.
 
+## 1.163 — 2026-12-29
+
+- **Fatia nova: adito — busca em documentos da empresa** (`adito/README.md`, `adito/endpoints/busca.md`,
+  `adito/endpoints/documentos.md`, `adito/erros.md`, `adito/exemplos.md`; `llms.txt`). A interface de quem consome o
+  serviço (`rag-engine`): a busca, o envio e o acompanhamento de documentos, o glossário, o uso do mês e os erros.
+  Escrito a partir do código do `rag-engine` em `320c8b9`. O serviço ainda não está publicado em endereço da
+  plataforma, e o guia diz isso.
+
 ## 1.162 — 2026-12-22
 
 - **protocolo: o que o kit instala.** [Entrar na federação](protocolo/entrar-na-federacao.md) ganha a seção "O que o kit
