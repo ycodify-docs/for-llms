@@ -2,6 +2,17 @@
 
 > Histórico de revisões desta documentação. Datas em formato `AAAA-MM-DD`.
 
+## 1.164 — 2026-12-29
+
+- **adito: etiquetas, filtro, unidades e os documentos da conta de agente.** Páginas novas:
+  `adito/endpoints/documentos-do-agente.md` (`/v1/documentos…`: enviar com `X-Etiquetas`, listar, ler o texto, trocar o
+  conteúdo, arquivar e trocar etiquetas, com a mesma conta que busca) e `adito/endpoints/unidades.md`
+  (`GET /v1/unidades` e `GET /v1/unidades/{id}`: a seção ou o registro inteiro em volta de um trecho, e a lista paginada).
+  `adito/endpoints/busca.md` ganha o `filtro` por etiqueta e os campos `etiquetas` e `unidade` de cada trecho;
+  `adito/endpoints/documentos.md`, o `X-Etiquetas` e as etiquetas na lista e no `PATCH`; `adito/erros.md`, os códigos
+  `filtro_invalido`, `etiquetas_invalidas` e `unidade_desconhecida`; o guia e os exemplos acompanham. Escrito a partir
+  do código do `rag-engine` em `68bf4b1`. O serviço segue sem endereço publicado na plataforma.
+
 ## 1.163 — 2026-12-29
 
 - **Fatia nova: adito — busca em documentos da empresa** (`adito/README.md`, `adito/endpoints/busca.md`,

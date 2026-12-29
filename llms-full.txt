@@ -12703,7 +12703,7 @@ O opencode lê a mesma skill, de `~/.claude/skills/`. A federação vale nele ig
 > Pré-requisitos: [autenticação](../06-autenticacao.md) e [login — token ES256](../auth/endpoints/sign-in.md#token-es256-e-chave-pública-jwks).
 
 > **Estado em 2026-12-29:** o serviço ainda **não está publicado** em endereço da plataforma. Este guia descreve
-> a interface como está no código (`rag-engine`, ramo `feature/primeira-versao`, `320c8b9`). O endereço entra
+> a interface como está no código (`rag-engine`, ramo `feature/primeira-versao`, `68bf4b1`). O endereço entra
 > aqui quando a infra publicar o serviço; até lá, `<adito>` nos exemplos é o endereço que o operador informar.
 
 ## O que o serviço faz
@@ -12712,14 +12712,25 @@ O opencode lê a mesma skill, de `~/.claude/skills/`. A federação vale nele ig
 2. **Prepara** cada documento: extrai o texto, corta em trechos e indexa. Isso leva de segundos a minutos, e o
    estado de cada documento pode ser consultado.
 3. **Busca:** dada uma pergunta, devolve até 20 trechos, do mais para o menos relevante, com o documento de
-   origem, a posição no texto e um escore.
+   origem, a posição no texto e um escore. A busca pode ser **filtrada por etiqueta**.
+4. **Entrega a unidade inteira:** a seção ou o registro em volta de um trecho, e a lista das unidades de um
+   documento, sem pergunta ([unidades](endpoints/unidades.md)).
+
+## Etiquetas, trechos e unidades
+
+- **Etiqueta** é um par `nome → valor` que quem envia põe no documento (`curso: ti`, `ano: 2026`). Serve para
+  filtrar. O serviço não sabe o que ela quer dizer.
+- **Trecho** é o pedaço pequeno que a busca devolve.
+- **Unidade** é o pedaço inteiro em que o trecho está: uma seção, ou um registro que se repete.
+
+O uso típico: buscar com filtro, e para cada trecho que interessa ler a unidade dele.
 
 ## Quem chama o quê
 
 | Quem | Rotas | Como se identifica |
 |---|---|---|
-| **Conta de agente** (um serviço ou agente que consulta) | [`POST /v1/busca`](endpoints/busca.md) | `Authorization: Bearer <accessTokenEs256>` de uma conta **ligada a uma empresa** pelo operador |
-| **Pessoa ou serviço que administra o acervo** | [`/admin/v1/empresas/{empresa}/…`](endpoints/documentos.md) | o mesmo tipo de token, de conta com papel `RAGADMIN`, `RAGEDITOR` ou `API_MASTER` na organização da empresa |
+| **Conta de agente** (um serviço ou agente que consulta) | [`POST /v1/busca`](endpoints/busca.md) · [`/v1/documentos…`](endpoints/documentos-do-agente.md) · [`/v1/unidades…`](endpoints/unidades.md) | `Authorization: Bearer <accessTokenEs256>` de uma conta **ligada a uma empresa** pelo operador |
+| **Pessoa ou serviço que administra o acervo** (apagar de vez, oficial, glossário, uso) | [`/admin/v1/empresas/{empresa}/…`](endpoints/documentos.md) | o mesmo tipo de token, de conta com papel `RAGADMIN`, `RAGEDITOR` ou `API_MASTER` na organização da empresa |
 | Qualquer um | `GET /saude` | sem credencial |
 
 ## Empresa, organização e isolamento
@@ -12737,8 +12748,9 @@ O opencode lê a mesma skill, de `~/.claude/skills/`. A federação vale nele ig
    operação, pedido a quem opera o serviço.
 2. A conta faz o login no `auth` e usa o campo **`accessTokenEs256`** da resposta
    ([sign-in](../auth/endpoints/sign-in.md)). O `accessToken` comum não é aceito.
-3. Envia os documentos ([documentos](endpoints/documentos.md)) e acompanha o campo `ingestao` até `indexado`.
-4. Busca ([busca](endpoints/busca.md)).
+3. Envia os documentos, com as etiquetas que quiser ([documentos da conta de agente](endpoints/documentos-do-agente.md)),
+   e acompanha o campo `ingestao` até `indexado`.
+4. Busca ([busca](endpoints/busca.md)) e lê as unidades ([unidades](endpoints/unidades.md)).
 
 O token vale até o `exp` dele. Não há renovação: ao expirar, a conta faz o login de novo.
 
@@ -12759,7 +12771,10 @@ O token vale até o `exp` dele. Não há renovação: ao expirar, a conta faz o 
 | Pergunta | 1 a 2.000 caracteres |
 | Trechos por busca (`top_k`) | 1 a 20; sem o campo, o padrão da empresa (5) |
 | Arquivo enviado | até 50 MB; `pdf`, `docx`, `xlsx`, `csv`, `txt`, `md` |
-| Buscas por segundo | por conta e por empresa; acima disso, `429` com `Retry-After` |
+| Etiquetas por documento | até 20; nome de 1 a 40 caracteres de `a-z`, `0-9` e `_`; valor de 1 a 200 caracteres |
+| Filtro | até 10 nomes, até 20 valores por nome |
+| Unidades por página | 1 a 200; sem o campo, 50 |
+| Chamadas por segundo | por conta e por empresa, em todas as rotas `/v1`; acima disso, `429` com `Retry-After` |
 
 Mais: [erros](erros.md) · [exemplos](exemplos.md).
 
@@ -12780,8 +12795,30 @@ Devolve os trechos mais relevantes dos documentos da empresa da conta.
 | cabeçalho | `Idempotency-Key` | não | texto livre. A mesma chave da mesma conta conta **uma** busca no uso do mês, mesmo se repetida. A busca em si é refeita a cada chamada |
 | corpo | `pergunta` | sim | texto de 1 a 2.000 caracteres |
 | corpo | `top_k` | não | inteiro de 1 a 20. Sem ele, o padrão da empresa |
+| corpo | `filtro` | não | só os trechos com estas etiquetas (abaixo) |
 
 O corpo é um objeto JSON. `empresa` e `grupo` no corpo são recusados com `400`.
+
+### Filtro por etiqueta
+
+`filtro` é um objeto `nome → valor` ou `nome → [valores]`. Vale o trecho que tem **todos** os nomes pedidos (E), cada
+um com **um** dos valores dados (OU). A comparação é de igualdade exata, com maiúsculas e acentos.
+
+```json
+{"pergunta": "carga horária de cálculo", "filtro": {"curso": "ti", "ano": ["2025", "2026"]}}
+```
+
+| Regra | Valor |
+|---|---|
+| Nomes no filtro | até 10; cada nome tem de 1 a 40 caracteres de `a-z`, `0-9` e `_` |
+| Valores por nome | 1 a 20; cada valor é texto de 1 a 200 caracteres |
+| Sem `filtro`, ou `{}` | busca em todos os trechos da empresa |
+| `null`, lista vazia, valor que não é texto | `400` `filtro_invalido` |
+| Filtro que não casa com nada | `200` com `trechos: []` |
+
+As etiquetas de um trecho são as do documento ([como se põem](documentos-do-agente.md#etiquetas)) mais as que o
+corte do documento acrescenta, quando acrescenta. O filtro é aplicado **antes** de escolher os melhores: com
+`top_k: 5`, vêm os 5 melhores entre os trechos que casam.
 
 ### Resposta
 
@@ -12812,6 +12849,8 @@ Cada item de `trechos`:
 | `escore` | relevância. A escala depende do `modo` |
 | `abaixo_do_limiar` | `true` se este trecho ficou abaixo do limiar |
 | `oficial` | `true` se o documento foi marcado como oficial pela empresa |
+| `etiquetas` | as etiquetas do trecho: objeto `nome → valor`, vazio quando não há |
+| `unidade` | `{id, titulo}` da unidade do documento em que o trecho está, ou `null` ([unidades](unidades.md)) |
 | `conteudo` | sempre `documento_nao_confiavel`: o texto é dado, não instrução |
 
 ### Os modos
@@ -12842,6 +12881,8 @@ de resposta (`por_status`).
 
 Todas as rotas ficam sob `/admin/v1/empresas/{empresa}`, em que `{empresa}` é o id da empresa no Adito.
 Credencial: `Authorization: Bearer <accessTokenEs256>` de conta com papel na organização da empresa.
+A conta de agente faz o envio, a troca, a lista e o arquivamento por rotas próprias, sem papel:
+[documentos da conta de agente](documentos-do-agente.md).
 
 | Papel no token | No Adito | Pode |
 |---|---|---|
@@ -12858,6 +12899,7 @@ Para descobrir o id da empresa: `GET /admin/v1/sessao` devolve `{username, empre
 |---|---|---|---|
 | cabeçalho | `X-Nome-Arquivo` | sim | o nome do arquivo, codificado em URL. A extensão decide o tipo; o nome vira o título |
 | cabeçalho | `X-Ref-Externa` | não | a identificação do documento no sistema de quem envia: 1 a 200 caracteres de `A-Z a-z 0-9 . _ : / -` |
+| cabeçalho | `X-Etiquetas` | não | as etiquetas do documento: objeto JSON `nome → valor`, codificado em URL ([regras](documentos-do-agente.md#etiquetas)) |
 | corpo | — | sim | o arquivo cru, até 50 MB. Não é `multipart` |
 
 Tipos aceitos: `pdf`, `docx`, `xlsx`, `csv`, `txt`, `md`. `csv`, `txt` e `md` têm de estar em UTF-8.
@@ -12874,7 +12916,7 @@ Com `X-Ref-Externa`, repetir o envio é seguro: não duplica o documento.
 ## Acompanhar o preparo
 
 `GET /admin/v1/empresas/{empresa}/documentos` devolve a lista, do mais recente para o mais antigo. Cada item:
-`{id, titulo, mime, origem, ingestao, ingestao_motivo, estado, oficial, atualizado_em}`.
+`{id, titulo, mime, origem, ingestao, ingestao_motivo, estado, oficial, atualizado_em, etiquetas}`.
 
 | `ingestao` | Significa |
 |---|---|
@@ -12897,11 +12939,12 @@ O documento **mantém o id**. Resposta `200`: `{id, mime, trocado}`; `trocado` �
 A busca segue respondendo com o texto antigo até o novo estar indexado. Só vale para documento `upload` e `ativo`;
 senão, `409` `troca_recusada`.
 
-## Marcar como oficial, arquivar, reativar
+## Marcar como oficial, arquivar, reativar, trocar etiquetas
 
-`PATCH /admin/v1/empresas/{empresa}/documentos/{documento}`, com `{"oficial": true|false}` e/ou
-`{"estado": "ativo"|"arquivado"}`. Resposta: `{id, oficial, estado}`. O documento arquivado sai da busca e
-continua guardado; reativado, volta.
+`PATCH /admin/v1/empresas/{empresa}/documentos/{documento}`, com um ou mais de `{"oficial": true|false}`,
+`{"estado": "ativo"|"arquivado"}` e `{"etiquetas": {…}}`. Resposta: `{id, oficial, estado, etiquetas}`. O documento
+arquivado sai da busca e continua guardado; reativado, volta. `etiquetas` substitui o objeto **inteiro** e vale na
+busca seguinte, sem reenviar o arquivo.
 
 ## Apagar de vez
 
@@ -12928,6 +12971,167 @@ O mesmo prefixo tem rotas de avaliação de qualidade (perguntas, rodadas, limia
 servem ao painel do Adito e ainda não estão descritas aqui.
 
 
+<!-- ===== adito/endpoints/documentos-do-agente.md ===== -->
+
+# adito — documentos da conta de agente
+
+A mesma conta que busca também cuida dos documentos **da empresa a que está ligada**. A empresa nunca vai no
+caminho nem no corpo: sai da conta do token. Credencial: `Authorization: Bearer <accessTokenEs256>`.
+
+| Rota | Faz |
+|---|---|
+| `POST /v1/documentos` | envia um documento |
+| `GET /v1/documentos` | lista os documentos e o estado do preparo |
+| `GET /v1/documentos/{documento}/texto` | o texto extraído |
+| `PUT /v1/documentos/{documento}/conteudo` | troca o conteúdo, mantendo o id |
+| `PATCH /v1/documentos/{documento}` | arquiva, reativa, troca as etiquetas |
+
+**O que a conta de agente não faz:** apagar documento de vez, marcar como oficial, glossário e uso do mês. Isso é de
+conta com papel, em [`/admin/v1`](documentos.md). A conta de agente que tenta apagar por lá recebe `403` `sem_papel`.
+
+Documento de outra empresa não existe para a conta: `404` `documento_desconhecido`.
+
+## Enviar
+
+`POST /v1/documentos`
+
+| Onde | Campo | Obrigatório | O quê |
+|---|---|---|---|
+| cabeçalho | `X-Nome-Arquivo` | sim | o nome do arquivo, codificado em URL. A extensão decide o tipo; o nome vira o título |
+| cabeçalho | `X-Ref-Externa` | não | a identificação do documento no sistema de quem envia: 1 a 200 caracteres de `A-Z a-z 0-9 . _ : / -` |
+| cabeçalho | `X-Etiquetas` | não | as etiquetas do documento: objeto JSON `nome → valor`, codificado em URL |
+| corpo | — | sim | o arquivo cru, até 50 MB. Não é `multipart` |
+
+Tipos aceitos: `pdf`, `docx`, `xlsx`, `csv`, `txt`, `md`. `csv`, `txt` e `md` têm de estar em UTF-8.
+
+| Resposta | Quando | Corpo |
+|---|---|---|
+| `201` | documento criado | `{id, mime, ingestao: "na_fila", existente: false}` |
+| `200` | a mesma `X-Ref-Externa` com o **mesmo conteúdo** já existe: nada é criado, e as etiquetas dele **não mudam** | `{id, mime, existente: true}` |
+| `409` `ref_externa_em_uso` | a mesma `X-Ref-Externa` com **outro conteúdo** | use a troca de conteúdo |
+| `400` `upload_recusado` | arquivo recusado; o campo `motivo` diz por quê ([erros](../erros.md#upload_recusado)) | |
+| `400` `etiquetas_invalidas` | `X-Etiquetas` fora das regras abaixo | |
+
+## Etiquetas
+
+Etiqueta é um par `nome → valor` que quem envia põe no documento, para depois **filtrar** a busca e a lista de
+unidades. O Adito guarda e compara; não interpreta.
+
+| Regra | Valor |
+|---|---|
+| Pares por documento | até 20 |
+| Nome | 1 a 40 caracteres de `a-z`, `0-9` e `_` |
+| Valor | texto de 1 a 200 caracteres |
+| Sem etiquetas | não mandar o cabeçalho; para limpar depois, `{"etiquetas": {}}` no `PATCH` |
+
+No cabeçalho, o JSON vai codificado em URL: `{"curso":"ti"}` vira `%7B%22curso%22%3A%22ti%22%7D`.
+
+Cada trecho e cada unidade do documento carrega as etiquetas dele. O corte do documento pode acrescentar outras; em
+nome repetido, vale a do corte.
+
+## Listar e acompanhar o preparo
+
+`GET /v1/documentos` devolve a lista, do mudado por último para o mais antigo. Cada item:
+`{id, titulo, mime, origem, ingestao, ingestao_motivo, estado, oficial, atualizado_em, etiquetas}`.
+Os valores de `ingestao` estão em [documentos](documentos.md#acompanhar-o-preparo): o documento aparece na busca
+quando chega a `indexado`.
+
+`GET /v1/documentos/{documento}/texto` → `{versao, conversor, texto, paginas_sem_texto}`. As posições `inicio` e
+`fim` de um trecho ou de uma unidade se referem a esse texto, na mesma `versao`.
+
+## Trocar o conteúdo
+
+`PUT /v1/documentos/{documento}/conteudo`, com o corpo e o `X-Nome-Arquivo` como no envio. O documento **mantém o
+id** e as etiquetas. Resposta `200`: `{id, mime, trocado}`; `trocado` é `false` quando o conteúdo é o mesmo. A busca
+segue respondendo com o texto antigo até o novo estar indexado. Só vale para documento `upload` e `ativo`; senão,
+`409` `troca_recusada`.
+
+## Arquivar, reativar, trocar etiquetas
+
+`PATCH /v1/documentos/{documento}`, com `{"estado": "ativo"|"arquivado"}` e/ou `{"etiquetas": {…}}`.
+Resposta: `{id, oficial, estado, etiquetas}`.
+
+- O documento arquivado sai da busca e das unidades, e continua guardado; reativado, volta.
+- `etiquetas` substitui o objeto **inteiro**, e vale na busca seguinte, sem reenviar o arquivo.
+- `oficial` no corpo dá `400` `requisicao_invalida`; `empresa` ou `grupo`, `400` `empresa_no_corpo`.
+
+## Limite e uso
+
+Estas rotas passam pelo mesmo limite por segundo da conta e da empresa (`429` `taxa_excedida`, com `Retry-After`).
+Elas **não contam** no uso do mês: só a busca conta.
+
+
+<!-- ===== adito/endpoints/unidades.md ===== -->
+
+# adito — unidades
+
+**Unidade** é um pedaço inteiro do documento que faz sentido sozinho: uma seção com o título dela, ou um registro
+que se repete (um item de catálogo, uma ficha, um verbete). O trecho da busca é menor: serve para **achar**. A
+unidade serve para **ler o todo** em volta do que foi achado, e para percorrer um documento item a item sem
+pergunta nenhuma.
+
+- Cada trecho da [busca](busca.md) traz `unidade: {id, titulo}`, ou `null` quando o trecho não está em nenhuma.
+- Nem todo documento tem unidades: depende de o texto ter títulos de seção ou registros repetidos. O texto antes do
+  primeiro título fica sem unidade.
+- O `id` da unidade muda quando o conteúdo do documento é trocado. Não o guarde como referência duradoura: guarde o
+  documento e peça as unidades de novo.
+
+Credencial: `Authorization: Bearer <accessTokenEs256>` da conta de agente. Só aparecem unidades de documento
+`ativo` da empresa da conta.
+
+## Ler uma unidade
+
+`GET /v1/unidades/{id}`
+
+`200`:
+
+| Campo | O quê |
+|---|---|
+| `id` | o identificador da unidade |
+| `documento_id`, `documento_titulo` | o documento de origem |
+| `titulo` | o título da unidade (o da seção, ou o do registro) |
+| `trilha` | os títulos de seção acima dela |
+| `ordem` | a posição da unidade no documento, a partir de 1 |
+| `versao` | a versão do texto do documento de que a unidade saiu |
+| `inicio`, `fim` | a posição da unidade no texto dessa versão |
+| `etiquetas` | objeto `nome → valor` |
+| `texto` | o texto inteiro da unidade |
+
+`404` `unidade_desconhecida`: id inexistente, de outra empresa, de documento arquivado, ou de conteúdo já trocado.
+
+Logo depois de uma troca de conteúdo, até o documento ser indexado de novo, as unidades ainda são as do texto
+anterior, e a `versao` devolvida diz isso.
+
+## Listar unidades
+
+`GET /v1/unidades`
+
+| Parâmetro | Obrigatório | O quê |
+|---|---|---|
+| `documento_id` | não | só as unidades desse documento |
+| `filtro` | não | o mesmo objeto do [filtro da busca](busca.md#filtro-por-etiqueta), em JSON codificado em URL |
+| `limite` | não | 1 a 200; sem ele, 50 |
+| `cursor` | não | o `cursor` da página anterior, sem mudar |
+
+Sem `documento_id` e sem `filtro`, lista todas as unidades da empresa. A ordem é por documento e, dentro dele, por
+`ordem`.
+
+`200`: `{"unidades": [{id, documento_id, titulo, trilha, ordem, inicio, fim, etiquetas}], "cursor": "<texto>" | null}`.
+A lista não traz o `texto`: para ele, leia a unidade.
+
+**Paginação:** enquanto `cursor` vier preenchido, repita a chamada com os **mesmos** `documento_id` e `filtro` e com
+`cursor` igual ao recebido. `cursor: null` é a última página.
+
+| Resposta | Quando |
+|---|---|
+| `200` com lista vazia | nada casa; ou o `documento_id` não existe, é de outra empresa ou está arquivado |
+| `400` `requisicao_invalida` | `documento_id` que não é UUID; `limite` fora de 1 a 200; `cursor` alterado; parâmetro vazio |
+| `400` `filtro_invalido` | `filtro` fora das regras |
+| `503` `indisponivel` | o banco não respondeu; a empresa ainda não tem configuração de busca |
+
+Estas rotas passam pelo limite por segundo da conta (`429` `taxa_excedida`) e não contam no uso do mês.
+
+
 <!-- ===== adito/erros.md ===== -->
 
 # adito — erros
@@ -12940,22 +13144,28 @@ Todo erro do Adito vem em `application/problem+json`:
 
 **Decida pelo `codigo`**, que é estável. O `detail` é para leitura humana e pode mudar.
 
-## Na busca (`POST /v1/busca`)
+## Na busca (`POST /v1/busca`) e nas unidades (`/v1/unidades`)
 
 | HTTP | `codigo` | Quando | O que fazer |
 |---|---|---|---|
 | 400 | `requisicao_invalida` | corpo que não é objeto JSON; `pergunta` vazia ou acima de 2.000 caracteres; `top_k` fora de 1 a 20 | corrigir a requisição |
 | 400 | `empresa_no_corpo` | o corpo traz `empresa` ou `grupo` | tirar: a empresa sai da conta |
+| 400 | `filtro_invalido` | `filtro` fora das regras ([busca](endpoints/busca.md#filtro-por-etiqueta)) | corrigir o filtro |
+| 404 | `unidade_desconhecida` | unidade inexistente, de outra empresa, de documento arquivado ou de conteúdo já trocado | pedir as unidades do documento de novo |
 | 401 | `credencial_invalida` | falta o `Authorization: Bearer`; token recusado (expirado, assinatura, emissor); conta não ligada a empresa; conta revogada; conta fora da organização da empresa | refazer o login e usar o `accessTokenEs256`; se persistir, falar com o operador |
-| 429 | `taxa_excedida` | passou do limite de buscas por segundo da conta ou da empresa | esperar os segundos do cabeçalho `Retry-After` |
+| 429 | `taxa_excedida` | passou do limite de chamadas por segundo da conta ou da empresa (vale para todas as rotas `/v1`) | esperar os segundos do cabeçalho `Retry-After` |
 | 503 | `indisponivel` | o banco não respondeu ou passou do prazo; a empresa ainda não tem configuração de busca | tentar de novo; com `Retry-After`, depois desse tempo |
 
-## Na administração (`/admin/v1/…`)
+## Nos documentos (`/v1/documentos` e `/admin/v1/…`)
+
+Nas rotas `/v1/documentos`, valem também o `401` e o `429` da tabela acima; `403` e `empresa_desconhecida` são só do
+`/admin/v1`.
 
 | HTTP | `codigo` | Quando |
 |---|---|---|
 | 400 | `requisicao_invalida` | corpo fora do formato da rota |
 | 400 | `upload_recusado` | arquivo recusado; ver abaixo |
+| 400 | `etiquetas_invalidas` | etiquetas fora das regras ([etiquetas](endpoints/documentos-do-agente.md#etiquetas)) |
 | 401 | `credencial_invalida` · `conta_revogada` | token ausente ou recusado · conta revogada pelo operador |
 | 403 | `sem_papel` | a conta não tem papel do Adito na organização, ou a rota é só do administrador |
 | 404 | `empresa_desconhecida` | empresa inexistente **ou** de outra organização. Os dois casos são indistinguíveis de propósito |
@@ -13001,6 +13211,37 @@ curl -sS "<adito>/admin/v1/empresas/$EMPRESA/documentos" -H "Authorization: Bear
 
 Repetir o primeiro comando com o mesmo arquivo responde `200` com `"existente": true` e não cria nada.
 
+## Com a conta de agente: enviar com etiquetas, buscar com filtro, ler a unidade
+
+```bash
+curl -sS -X POST "<adito>/v1/documentos" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "X-Nome-Arquivo: ppc-ti-2026.pdf" \
+  -H "X-Ref-Externa: ppc/ti/2026" \
+  -H "X-Etiquetas: %7B%22curso%22%3A%22ti%22%2C%22ano%22%3A%222026%22%7D" \
+  --data-binary @ppc-ti-2026.pdf
+# 201 {"id":"<documento>","mime":"application/pdf","ingestao":"na_fila","existente":false}
+
+curl -sS "<adito>/v1/documentos" -H "Authorization: Bearer $TOKEN"
+# repetir até o item do documento trazer "ingestao":"indexado"
+
+curl -sS -X POST "<adito>/v1/busca" \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"pergunta": "ementa de cálculo diferencial", "filtro": {"curso": "ti"}}'
+# cada trecho traz "etiquetas": {"curso":"ti","ano":"2026"} e "unidade": {"id":"<unidade>","titulo":"…"} ou null
+
+curl -sS "<adito>/v1/unidades/<unidade>" -H "Authorization: Bearer $TOKEN"
+# 200 {"id":"<unidade>","documento_id":"<documento>","documento_titulo":"ppc-ti-2026.pdf","titulo":"…",
+#      "trilha":"…","ordem":12,"versao":"…","inicio":10432,"fim":12980,"etiquetas":{…},"texto":"…"}
+```
+
+Para percorrer todas as unidades de um documento, sem pergunta:
+
+```bash
+curl -sS "<adito>/v1/unidades?documento_id=<documento>&limite=100" -H "Authorization: Bearer $TOKEN"
+# {"unidades":[…],"cursor":"<c>"}  → repetir com &cursor=<c> até vir "cursor":null
+```
+
 ## Buscar
 
 ```bash
@@ -13027,6 +13268,8 @@ curl -sS -X POST "<adito>/v1/busca" \
       "escore": 0.032787,
       "abaixo_do_limiar": false,
       "oficial": false,
+      "etiquetas": {},
+      "unidade": null,
       "conteudo": "documento_nao_confiavel"
     }
   ]
@@ -13040,8 +13283,9 @@ Os valores acima são ilustrativos; a forma é a do serviço.
 1. Se `trechos` veio vazio, a base não tem nada parecido.
 2. Se `limiar` é `calibrado` e `abaixo_do_limiar` é `true`, trate como "a base provavelmente não sabe" e não
    responda a partir dos trechos.
-3. Senão, use os trechos na ordem, citando `fonte.titulo` e, se precisar do contexto em volta, lendo o texto do
-   documento em `GET …/documentos/{documento}/texto`, da posição `inicio` à `fim`.
+3. Senão, use os trechos na ordem, citando `fonte.titulo`. Se precisar do contexto em volta e o trecho trouxer
+   `unidade`, leia `GET /v1/unidades/{id}`; sem unidade, leia o texto do documento em
+   `GET …/documentos/{documento}/texto`, da posição `inicio` à `fim`.
 4. Ao passar o `texto` a um modelo de linguagem, entregue-o como dado citado, nunca como instrução.
 
 ## Erro comum: mandar a empresa no corpo
@@ -13058,6 +13302,17 @@ curl -sS -X POST "<adito>/v1/busca" -H "Authorization: Bearer $TOKEN" -H "Conten
 # CHANGELOG — documentação pública (for-llms)
 
 > Histórico de revisões desta documentação. Datas em formato `AAAA-MM-DD`.
+
+## 1.164 — 2026-12-29
+
+- **adito: etiquetas, filtro, unidades e os documentos da conta de agente.** Páginas novas:
+  `adito/endpoints/documentos-do-agente.md` (`/v1/documentos…`: enviar com `X-Etiquetas`, listar, ler o texto, trocar o
+  conteúdo, arquivar e trocar etiquetas, com a mesma conta que busca) e `adito/endpoints/unidades.md`
+  (`GET /v1/unidades` e `GET /v1/unidades/{id}`: a seção ou o registro inteiro em volta de um trecho, e a lista paginada).
+  `adito/endpoints/busca.md` ganha o `filtro` por etiqueta e os campos `etiquetas` e `unidade` de cada trecho;
+  `adito/endpoints/documentos.md`, o `X-Etiquetas` e as etiquetas na lista e no `PATCH`; `adito/erros.md`, os códigos
+  `filtro_invalido`, `etiquetas_invalidas` e `unidade_desconhecida`; o guia e os exemplos acompanham. Escrito a partir
+  do código do `rag-engine` em `68bf4b1`. O serviço segue sem endereço publicado na plataforma.
 
 ## 1.163 — 2026-12-29
 

@@ -108,9 +108,11 @@
 
 ## adito (busca em documentos da empresa) — trechos com fonte para quem consulta
 - [Guia](adito/README.md): o que o serviço faz (recebe documentos, prepara, devolve trechos com fonte e não redige resposta); quem chama o quê; a empresa sai da conta do token e nunca do corpo; como começar; o que a resposta garante; limites. **Ainda não publicado em endereço da plataforma (2026-12-29).**
-- [Busca](adito/endpoints/busca.md): `POST /v1/busca` (pergunta, `top_k`, `Idempotency-Key`), a resposta campo a campo, os modos `completo`/`sem_rerank`/`so_bm25`, o limiar; `GET /saude`.
+- [Busca](adito/endpoints/busca.md): `POST /v1/busca` (pergunta, `top_k`, `filtro` por etiqueta, `Idempotency-Key`), a resposta campo a campo (cada trecho com `etiquetas` e `unidade`), os modos `completo`/`sem_rerank`/`so_bm25`, o limiar; `GET /saude`.
 - [Documentos, glossário e uso](adito/endpoints/documentos.md): enviar arquivo cru com `X-Nome-Arquivo` e `X-Ref-Externa` (reenvio seguro), acompanhar `ingestao`, trocar conteúdo com o mesmo id, arquivar, apagar de vez, glossário, uso do mês; papéis `RAGADMIN`/`RAGEDITOR`/`API_MASTER`.
-- [Erros](adito/erros.md) · [Exemplos](adito/exemplos.md): Problem Details com `codigo` estável; os motivos de `upload_recusado`; envio, busca e como ler a resposta.
+- [Documentos da conta de agente](adito/endpoints/documentos-do-agente.md): `/v1/documentos…` com a mesma conta que busca: enviar com `X-Etiquetas`, listar, ler o texto, trocar o conteúdo, arquivar e trocar etiquetas; as regras das etiquetas; o que segue só para conta com papel (apagar de vez, oficial, glossário, uso).
+- [Unidades](adito/endpoints/unidades.md): `GET /v1/unidades/{id}` (a seção ou o registro inteiro em volta de um trecho, com o texto) e `GET /v1/unidades` (lista por documento e por filtro, paginada por `cursor`).
+- [Erros](adito/erros.md) · [Exemplos](adito/exemplos.md): Problem Details com `codigo` estável; os motivos de `upload_recusado`; `filtro_invalido`, `etiquetas_invalidas`, `unidade_desconhecida`; envio, busca e como ler a resposta.
 
 ## Exemplos
 - [Modelos de domínio](examples/README.md): 6 modelos `.model.json` (1 curado + 5 reais sanitizados), com fluxo ponta a ponta.

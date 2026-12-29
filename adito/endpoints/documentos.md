@@ -2,6 +2,8 @@
 
 Todas as rotas ficam sob `/admin/v1/empresas/{empresa}`, em que `{empresa}` é o id da empresa no Adito.
 Credencial: `Authorization: Bearer <accessTokenEs256>` de conta com papel na organização da empresa.
+A conta de agente faz o envio, a troca, a lista e o arquivamento por rotas próprias, sem papel:
+[documentos da conta de agente](documentos-do-agente.md).
 
 | Papel no token | No Adito | Pode |
 |---|---|---|
@@ -18,6 +20,7 @@ Para descobrir o id da empresa: `GET /admin/v1/sessao` devolve `{username, empre
 |---|---|---|---|
 | cabeçalho | `X-Nome-Arquivo` | sim | o nome do arquivo, codificado em URL. A extensão decide o tipo; o nome vira o título |
 | cabeçalho | `X-Ref-Externa` | não | a identificação do documento no sistema de quem envia: 1 a 200 caracteres de `A-Z a-z 0-9 . _ : / -` |
+| cabeçalho | `X-Etiquetas` | não | as etiquetas do documento: objeto JSON `nome → valor`, codificado em URL ([regras](documentos-do-agente.md#etiquetas)) |
 | corpo | — | sim | o arquivo cru, até 50 MB. Não é `multipart` |
 
 Tipos aceitos: `pdf`, `docx`, `xlsx`, `csv`, `txt`, `md`. `csv`, `txt` e `md` têm de estar em UTF-8.
@@ -34,7 +37,7 @@ Com `X-Ref-Externa`, repetir o envio é seguro: não duplica o documento.
 ## Acompanhar o preparo
 
 `GET /admin/v1/empresas/{empresa}/documentos` devolve a lista, do mais recente para o mais antigo. Cada item:
-`{id, titulo, mime, origem, ingestao, ingestao_motivo, estado, oficial, atualizado_em}`.
+`{id, titulo, mime, origem, ingestao, ingestao_motivo, estado, oficial, atualizado_em, etiquetas}`.
 
 | `ingestao` | Significa |
 |---|---|
@@ -57,11 +60,12 @@ O documento **mantém o id**. Resposta `200`: `{id, mime, trocado}`; `trocado` �
 A busca segue respondendo com o texto antigo até o novo estar indexado. Só vale para documento `upload` e `ativo`;
 senão, `409` `troca_recusada`.
 
-## Marcar como oficial, arquivar, reativar
+## Marcar como oficial, arquivar, reativar, trocar etiquetas
 
-`PATCH /admin/v1/empresas/{empresa}/documentos/{documento}`, com `{"oficial": true|false}` e/ou
-`{"estado": "ativo"|"arquivado"}`. Resposta: `{id, oficial, estado}`. O documento arquivado sai da busca e
-continua guardado; reativado, volta.
+`PATCH /admin/v1/empresas/{empresa}/documentos/{documento}`, com um ou mais de `{"oficial": true|false}`,
+`{"estado": "ativo"|"arquivado"}` e `{"etiquetas": {…}}`. Resposta: `{id, oficial, estado, etiquetas}`. O documento
+arquivado sai da busca e continua guardado; reativado, volta. `etiquetas` substitui o objeto **inteiro** e vale na
+busca seguinte, sem reenviar o arquivo.
 
 ## Apagar de vez
 
