@@ -2,6 +2,13 @@
 
 > Histórico de revisões desta documentação. Datas em formato `AAAA-MM-DD`.
 
+## 1.165 — 2026-12-29
+
+- **adito: erros do envio.** `adito/erros.md` ganha o motivo `nome` do `upload_recusado` (nome vazio, acima de 255
+  caracteres ou com caractere de controle), o `503` `indisponivel` nas rotas de documento e o corpo ausente ou que não é
+  JSON como `400` `requisicao_invalida` nas rotas `/v1`; `adito/endpoints/documentos-do-agente.md` diz que o limite de
+  50 MB vale também sem `Content-Length`. Conferido no `rag-engine` `da182df`.
+
 ## 1.164 — 2026-12-29
 
 - **adito: etiquetas, filtro, unidades e os documentos da conta de agente.** Páginas novas:

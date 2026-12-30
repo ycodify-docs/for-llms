@@ -6,7 +6,7 @@
 > Pré-requisitos: [autenticação](../06-autenticacao.md) e [login — token ES256](../auth/endpoints/sign-in.md#token-es256-e-chave-pública-jwks).
 
 > **Estado em 2026-12-29:** o serviço ainda **não está publicado** em endereço da plataforma. Este guia descreve
-> a interface como está no código (`rag-engine`, ramo `feature/primeira-versao`, `68bf4b1`). O endereço entra
+> a interface como está no código (`rag-engine`, ramo `develop`, `da182df`). O endereço entra
 > aqui quando a infra publicar o serviço; até lá, `<adito>` nos exemplos é o endereço que o operador informar.
 
 ## O que o serviço faz
