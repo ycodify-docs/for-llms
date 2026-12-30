@@ -12703,7 +12703,7 @@ O opencode lê a mesma skill, de `~/.claude/skills/`. A federação vale nele ig
 > Pré-requisitos: [autenticação](../06-autenticacao.md) e [login — token ES256](../auth/endpoints/sign-in.md#token-es256-e-chave-pública-jwks).
 
 > **Estado em 2026-12-29:** o serviço ainda **não está publicado** em endereço da plataforma. Este guia descreve
-> a interface como está no código (`rag-engine`, ramo `feature/primeira-versao`, `68bf4b1`). O endereço entra
+> a interface como está no código (`rag-engine`, ramo `develop`, `da182df`). O endereço entra
 > aqui quando a infra publicar o serviço; até lá, `<adito>` nos exemplos é o endereço que o operador informar.
 
 ## O que o serviço faz
@@ -13058,6 +13058,7 @@ Resposta: `{id, oficial, estado, etiquetas}`.
 ## Limite e uso
 
 Estas rotas passam pelo mesmo limite por segundo da conta e da empresa (`429` `taxa_excedida`, com `Retry-After`).
+Com o banco fora, respondem `503` `indisponivel`. O limite de 50 MB vale também para envio sem `Content-Length`.
 Elas **não contam** no uso do mês: só a busca conta.
 
 
@@ -13148,7 +13149,7 @@ Todo erro do Adito vem em `application/problem+json`:
 
 | HTTP | `codigo` | Quando | O que fazer |
 |---|---|---|---|
-| 400 | `requisicao_invalida` | corpo que não é objeto JSON; `pergunta` vazia ou acima de 2.000 caracteres; `top_k` fora de 1 a 20 | corrigir a requisição |
+| 400 | `requisicao_invalida` | corpo ausente, que não é JSON ou que não é objeto JSON; `pergunta` vazia ou acima de 2.000 caracteres; `top_k` fora de 1 a 20 | corrigir a requisição |
 | 400 | `empresa_no_corpo` | o corpo traz `empresa` ou `grupo` | tirar: a empresa sai da conta |
 | 400 | `filtro_invalido` | `filtro` fora das regras ([busca](endpoints/busca.md#filtro-por-etiqueta)) | corrigir o filtro |
 | 404 | `unidade_desconhecida` | unidade inexistente, de outra empresa, de documento arquivado ou de conteúdo já trocado | pedir as unidades do documento de novo |
@@ -13171,6 +13172,7 @@ Nas rotas `/v1/documentos`, valem também o `401` e o `429` da tabela acima; `40
 | 404 | `empresa_desconhecida` | empresa inexistente **ou** de outra organização. Os dois casos são indistinguíveis de propósito |
 | 404 | `documento_desconhecido` | documento inexistente, de outra empresa, ou ainda sem texto extraído |
 | 409 | `ref_externa_em_uso` | a `X-Ref-Externa` já é de um documento com outro conteúdo |
+| 503 | `indisponivel` | o banco não respondeu; tentar de novo |
 | 409 | `troca_recusada` | troca de conteúdo em documento que não é `upload` (`motivo: origem`) ou está arquivado (`motivo: arquivado`) |
 
 ### `upload_recusado`
@@ -13179,6 +13181,7 @@ O corpo do erro traz também `motivo`:
 
 | `motivo` | Quando |
 |---|---|
+| `nome` | nome do arquivo vazio, com mais de 255 caracteres ou com caractere de controle |
 | `extensao` | extensão fora de `pdf`, `docx`, `xlsx`, `csv`, `txt`, `md` |
 | `tamanho` | arquivo vazio ou acima de 50 MB |
 | `assinatura` | o conteúdo não é do tipo que a extensão diz |
@@ -13302,6 +13305,13 @@ curl -sS -X POST "<adito>/v1/busca" -H "Authorization: Bearer $TOKEN" -H "Conten
 # CHANGELOG — documentação pública (for-llms)
 
 > Histórico de revisões desta documentação. Datas em formato `AAAA-MM-DD`.
+
+## 1.165 — 2026-12-29
+
+- **adito: erros do envio.** `adito/erros.md` ganha o motivo `nome` do `upload_recusado` (nome vazio, acima de 255
+  caracteres ou com caractere de controle), o `503` `indisponivel` nas rotas de documento e o corpo ausente ou que não é
+  JSON como `400` `requisicao_invalida` nas rotas `/v1`; `adito/endpoints/documentos-do-agente.md` diz que o limite de
+  50 MB vale também sem `Content-Length`. Conferido no `rag-engine` `da182df`.
 
 ## 1.164 — 2026-12-29
 

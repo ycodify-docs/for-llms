@@ -83,4 +83,5 @@ Resposta: `{id, oficial, estado, etiquetas}`.
 ## Limite e uso
 
 Estas rotas passam pelo mesmo limite por segundo da conta e da empresa (`429` `taxa_excedida`, com `Retry-After`).
+Com o banco fora, respondem `503` `indisponivel`. O limite de 50 MB vale também para envio sem `Content-Length`.
 Elas **não contam** no uso do mês: só a busca conta.

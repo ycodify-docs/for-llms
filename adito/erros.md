@@ -12,7 +12,7 @@ Todo erro do Adito vem em `application/problem+json`:
 
 | HTTP | `codigo` | Quando | O que fazer |
 |---|---|---|---|
-| 400 | `requisicao_invalida` | corpo que não é objeto JSON; `pergunta` vazia ou acima de 2.000 caracteres; `top_k` fora de 1 a 20 | corrigir a requisição |
+| 400 | `requisicao_invalida` | corpo ausente, que não é JSON ou que não é objeto JSON; `pergunta` vazia ou acima de 2.000 caracteres; `top_k` fora de 1 a 20 | corrigir a requisição |
 | 400 | `empresa_no_corpo` | o corpo traz `empresa` ou `grupo` | tirar: a empresa sai da conta |
 | 400 | `filtro_invalido` | `filtro` fora das regras ([busca](endpoints/busca.md#filtro-por-etiqueta)) | corrigir o filtro |
 | 404 | `unidade_desconhecida` | unidade inexistente, de outra empresa, de documento arquivado ou de conteúdo já trocado | pedir as unidades do documento de novo |
@@ -35,6 +35,7 @@ Nas rotas `/v1/documentos`, valem também o `401` e o `429` da tabela acima; `40
 | 404 | `empresa_desconhecida` | empresa inexistente **ou** de outra organização. Os dois casos são indistinguíveis de propósito |
 | 404 | `documento_desconhecido` | documento inexistente, de outra empresa, ou ainda sem texto extraído |
 | 409 | `ref_externa_em_uso` | a `X-Ref-Externa` já é de um documento com outro conteúdo |
+| 503 | `indisponivel` | o banco não respondeu; tentar de novo |
 | 409 | `troca_recusada` | troca de conteúdo em documento que não é `upload` (`motivo: origem`) ou está arquivado (`motivo: arquivado`) |
 
 ### `upload_recusado`
@@ -43,6 +44,7 @@ O corpo do erro traz também `motivo`:
 
 | `motivo` | Quando |
 |---|---|
+| `nome` | nome do arquivo vazio, com mais de 255 caracteres ou com caractere de controle |
 | `extensao` | extensão fora de `pdf`, `docx`, `xlsx`, `csv`, `txt`, `md` |
 | `tamanho` | arquivo vazio ou acima de 50 MB |
 | `assinatura` | o conteúdo não é do tipo que a extensão diz |
