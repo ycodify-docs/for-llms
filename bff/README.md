@@ -756,7 +756,8 @@ ninguém sobrescreveria o marcador, e ele seria gravado.
 
 - Cada predicado é `{ "<atributo>": "<valor>" }` (igualdade) ou `{ "<atributo>": { "<op>": "<valor>" } }`,
   com `<op>` em `eq/neq/gt/gte/lt/lte/like/ilike/in` — **minúsculas**. O vocabulário de atributos é o do
-  modelo provisionado; nome desconhecido é rejeitado pelo persistence-q (`510`).
+  modelo provisionado; nome desconhecido é rejeitado pelo persistence-q com `400`, e a mensagem nomeia o
+  recusado e lista os declarados. O BFF repassa o status e o corpo.
 - **`predicates` é objeto. Array é recusado com `400`** e mensagem dizendo a forma esperada. Uma
   lista de descritores (`[{attribute, operator, value}]`) **não** é aceita: espalhá-la geraria a chave
   `"0"`, que o persistence-q leria como atributo do modelo — rejeição indecifrável no melhor caso,

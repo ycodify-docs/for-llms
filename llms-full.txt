@@ -11282,7 +11282,8 @@ ninguém sobrescreveria o marcador, e ele seria gravado.
 
 - Cada predicado é `{ "<atributo>": "<valor>" }` (igualdade) ou `{ "<atributo>": { "<op>": "<valor>" } }`,
   com `<op>` em `eq/neq/gt/gte/lt/lte/like/ilike/in` — **minúsculas**. O vocabulário de atributos é o do
-  modelo provisionado; nome desconhecido é rejeitado pelo persistence-q (`510`).
+  modelo provisionado; nome desconhecido é rejeitado pelo persistence-q com `400`, e a mensagem nomeia o
+  recusado e lista os declarados. O BFF repassa o status e o corpo.
 - **`predicates` é objeto. Array é recusado com `400`** e mensagem dizendo a forma esperada. Uma
   lista de descritores (`[{attribute, operator, value}]`) **não** é aceita: espalhá-la geraria a chave
   `"0"`, que o persistence-q leria como atributo do modelo — rejeição indecifrável no melhor caso,
@@ -13305,6 +13306,13 @@ curl -sS -X POST "<adito>/v1/busca" -H "Authorization: Bearer $TOKEN" -H "Conten
 # CHANGELOG — documentação pública (for-llms)
 
 > Histórico de revisões desta documentação. Datas em formato `AAAA-MM-DD`.
+
+## 1.167 — 2027-01-02
+
+- **bff: atributo desconhecido em `predicates` é `400`, não `510`** (`bff/README.md`, em `/session/query`). A página
+  dizia que o `persistence-q` rejeita o nome desconhecido com `510`; é `400`, como `persistence-q/endpoints/consulta.md`
+  e `persistence-q/erros.md` dizem desde a 1.166, e o BFF repassa o status e o corpo do `persistence-q`
+  (`bff/src/lib/consulta.ts`, `yc.app` `57d772b`). Pedido em `yc-platform-v3/yc.app#24`. Não medido no serviço no ar.
 
 ## 1.165 — 2026-12-29
 
