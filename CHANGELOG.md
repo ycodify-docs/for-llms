@@ -2,6 +2,17 @@
 
 > Histórico de revisões desta documentação. Datas em formato `AAAA-MM-DD`.
 
+## 1.168 — 2027-01-02
+
+- **orgid: condução de agentes.** Página nova, `orgid/endpoints/conducao-de-agentes.md`: a marca que dá a um papel,
+  de aplicação ou de plataforma, o poder de conduzir agentes (`PUT /up/agent-conduction/{org}/role/{domain}/{role}`,
+  só o administrador da organização), a conta de aplicação que a organização autoriza a ler
+  (`PUT` e `DELETE /up/agent-conduction/{org}/reader/{username}`) e as duas leituras dela
+  (`GET /ua/agent-conduction/{org}/account/{domain}/{username}` e `…/conductors`). `orgid/endpoints/publico.md` ganha
+  o `409` de `POST /open/up/account`; `orgid/README.md` e `orgid/openapi.yaml` ganham as rotas. Pedido em
+  `yc-platform-v3/composer#24`. Conferido no código: `orgid` `41c12f9` (`develop`). **Ainda não implantado**: falta a
+  infra aplicar o SQL e implantar, e não foi medido se a borda deixa as rotas novas passarem.
+
 ## 1.167 — 2027-01-02
 
 - **bff: atributo desconhecido em `predicates` é `400`, não `510`** (`bff/README.md`, em `/session/query`). A página

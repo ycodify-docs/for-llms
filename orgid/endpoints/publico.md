@@ -67,6 +67,8 @@ Cria a **conta** (estado inicial **pendente**) **e** a **organização**, vincul
 **Resposta:** `201` — conta criada (com `id`; senha omitida). Depois: **ativar** (fluxo de hash) e seguir para o forger.
 `400` — `"Papel desconhecido ou não autorizado."` se `role` vier com outro nome (inclusive os `API_*`): **nada
 é criado**, nem a conta, nem a organização.
+`409` — o `username` já é de outra conta de plataforma, ou é o de uma conta de aplicação autorizada como
+leitora em [condução de agentes](conducao-de-agentes.md).
 
 ## POST /open/ua/account-role — registro (externo): conta + papel
 Cria uma conta **externa** e a associa a um **papel**.

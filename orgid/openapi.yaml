@@ -132,6 +132,23 @@ paths:
   /ua/application/{org}:
     parameters: [{ $ref: '#/components/parameters/org' }]
     get: { tags: [aplicacao], summary: "Ler pela org (token de aplicação com a org)", security: [{ bearerAuth: [] }], responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Identidade' } } } }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { description: Sem manifesto } } }
+  # ---- condução de agentes (endpoints/conducao-de-agentes.md) ----
+  /up/agent-conduction/{org}:
+    parameters: [{ $ref: '#/components/parameters/org' }]
+    get: { tags: [agentes], summary: "Papéis marcados e leitores autorizados (API_MASTER na org)", security: [{ bearerAuth: [] }], responses: { '200': { description: "{org, roles:[{domain, role}], readers:[username]}" }, '403': { $ref: '#/components/responses/Forbidden' } } }
+  /up/agent-conduction/{org}/role/{domain}/{role}:
+    parameters: [{ $ref: '#/components/parameters/org' }, { name: domain, in: path, required: true, schema: { type: string, enum: [ua, up] } }, { name: role, in: path, required: true, schema: { type: string } }]
+    put: { tags: [agentes], summary: "Ligar ou desligar a marca de conduzir agentes num papel (API_MASTER na org)", security: [{ bearerAuth: [] }], requestBody: { required: true, content: { application/json: { schema: { type: object, required: [conductsAgents], properties: { conductsAgents: { type: boolean } } } } } }, responses: { '200': { description: "{org, domain, role, conductsAgents}" }, '400': { $ref: '#/components/responses/BadRequest' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { description: Papel de aplicação inexistente na org } } }
+  /up/agent-conduction/{org}/reader/{username}:
+    parameters: [{ $ref: '#/components/parameters/org' }, { $ref: '#/components/parameters/username' }]
+    put: { tags: [agentes], summary: "Autorizar conta de aplicação a ler vínculos e marca da org (API_MASTER na org)", security: [{ bearerAuth: [] }], responses: { '200': { description: "{org, reader, authorized: true}" }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { description: Conta de aplicação inexistente }, '409': { description: Há conta de plataforma com o mesmo username } } }
+    delete: { tags: [agentes], summary: "Revogar o leitor (API_MASTER na org)", security: [{ bearerAuth: [] }], responses: { '200': { description: "{org, reader, authorized: false}" }, '403': { $ref: '#/components/responses/Forbidden' } } }
+  /ua/agent-conduction/{org}/account/{domain}/{username}:
+    parameters: [{ $ref: '#/components/parameters/org' }, { name: domain, in: path, required: true, schema: { type: string, enum: [ua, up] } }, { $ref: '#/components/parameters/username' }]
+    get: { tags: [agentes], summary: "Vínculos de uma conta com a org e se ela conduz agentes (conta leitora autorizada)", security: [{ bearerAuth: [] }], responses: { '200': { description: "{org, domain, username, exists, accountStatus, conductsAgents, roles:[{role, status, conductsAgents}]}" }, '400': { $ref: '#/components/responses/BadRequest' }, '403': { $ref: '#/components/responses/Forbidden' } } }
+  /ua/agent-conduction/{org}/conductors:
+    parameters: [{ $ref: '#/components/parameters/org' }]
+    get: { tags: [agentes], summary: "Contas que conduzem agentes na org agora (conta leitora autorizada)", security: [{ bearerAuth: [] }], responses: { '200': { description: "{org, conductors:[{domain, username}]}" }, '403': { $ref: '#/components/responses/Forbidden' } } }
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer }
