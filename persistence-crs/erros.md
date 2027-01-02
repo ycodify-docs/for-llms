@@ -11,9 +11,9 @@ publicados de forma assíncrona para o subsistema de monitoração (sem PII).
 
 | HTTP | Significado | Quando ocorre |
 |---|---|---|
-| `400` | Requisição inválida | Corpo malformado; comando/ação desconhecida; identificador inválido; **valueObject na forma errada** (ver [spec/model-format.md § data.valueObject](spec/model-format.md) — a mensagem diz a forma esperada). |
+| `400` | Requisição inválida | Identificador inválido; **valueObject na forma errada** (ver [spec/model-format.md § data.valueObject](spec/model-format.md) — a mensagem diz a forma esperada). |
 | `403` | Não autorizado | `tenant-id` não pertence ao usuário; credencial inválida; **usuário sem papel autorizado para o comando** (os papéis vêm de `command.<cmd>.roles` no modelo). |
-| `510` | Falha de estado/processamento | Transição inválida; conflito de concorrência; **identificador de agregado malformado** (UUID inválido — ex.: enviar a PK `id` Long da projeção onde a URL `/a/{bc}/{type}/{id}` espera o `aggregateid`/UUID → "Invalid UUID string"); falha ao aplicar regra/coordenação; falha de projeção; demais exceções. |
+| `510` | Falha de estado/processamento | **Corpo malformado** (JSON inválido); **agregado ou comando desconhecido**; transição inválida; conflito de concorrência; **identificador de agregado malformado** (UUID inválido — ex.: enviar a PK `id` Long da projeção onde a URL `/a/{bc}/{type}/{id}` espera o `aggregateid`/UUID → "Invalid UUID string"); falha ao aplicar regra/coordenação; falha de projeção; demais exceções. |
 
 ## Categorias (para diagnóstico)
 

@@ -2,6 +2,14 @@
 
 > Histórico de revisões desta documentação. Datas em formato `AAAA-MM-DD`.
 
+## 1.166 — 2027-01-02
+
+- **persistence-crs e persistence-q: um código só por caso.** Em `persistence-crs/erros.md`, corpo malformado e
+  agregado ou comando desconhecido saem da linha do `400` e vão para a do `510`, como `endpoints/comando.md` já dizia.
+  Em `persistence-q/erros.md` e `persistence-q/exemplos.md`, atributo ou operador fora do vocabulário do tenant passa de
+  `510` para `400`, como `endpoints/consulta.md` e `query-controls.md` já diziam. Conferido no código: `persistence-crs`
+  `3188db9`, `yc.cqrs-c` `d429f19`, `yc.error` `e252357`, `persistence-q` `df8388f`, `ufrn.loco3` `e87b9bc`.
+
 ## 1.165 — 2026-12-29
 
 - **adito: erros do envio.** `adito/erros.md` ganha o motivo `nome` do `upload_recusado` (nome vazio, acima de 255

@@ -6,9 +6,9 @@
 
 | HTTP | Significado | Causas típicas | Correção |
 |---|---|---|---|
-| `400` | Requisição inválida | JSON malformado; estrutura de critério inválida; valor fora da forma em atributo numérico ou booleano. | Corrigir o corpo (modo array/object, um rótulo por item). |
+| `400` | Requisição inválida | JSON malformado; estrutura de critério inválida; valor fora da forma em atributo numérico ou booleano; **atributo ou operador fora do vocabulário do tenant** — a mensagem nomeia os recusados e lista os declarados. | Corrigir o corpo (modo array/object, um rótulo por item); usar o vocabulário do tenant. |
 | `401` / `403` | Não autorizado | Credencial inválida; `tenant-id` fora do escopo do usuário. | Usar credencial/tenant corretos. |
-| `510` | Falha de execução | Predicado/identificador não reconhecido; falha ao ler a projeção. | Usar o vocabulário do tenant; conferir a projeção/entity. |
+| `510` | Falha de execução | Falha ao ler a projeção. | Conferir a projeção/entity. |
 
 ## Categorias (para diagnóstico)
 
