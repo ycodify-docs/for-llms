@@ -2,6 +2,13 @@
 
 > Histórico de revisões desta documentação. Datas em formato `AAAA-MM-DD`.
 
+## 1.167 — 2027-01-02
+
+- **bff: atributo desconhecido em `predicates` é `400`, não `510`** (`bff/README.md`, em `/session/query`). A página
+  dizia que o `persistence-q` rejeita o nome desconhecido com `510`; é `400`, como `persistence-q/endpoints/consulta.md`
+  e `persistence-q/erros.md` dizem desde a 1.166, e o BFF repassa o status e o corpo do `persistence-q`
+  (`bff/src/lib/consulta.ts`, `yc.app` `57d772b`). Pedido em `yc-platform-v3/yc.app#24`. Não medido no serviço no ar.
+
 ## 1.166 — 2027-01-02
 
 - **persistence-crs e persistence-q: um código só por caso.** Em `persistence-crs/erros.md`, corpo malformado e
