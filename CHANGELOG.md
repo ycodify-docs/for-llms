@@ -2,6 +2,16 @@
 
 > Histórico de revisões desta documentação. Datas em formato `AAAA-MM-DD`.
 
+## 1.169 — 2027-01-02
+
+- **orgid: a conta de plataforma nasce ativa.** `orgid/endpoints/publico.md` e `orgid/exemplos.md` diziam que
+  `POST /open/up/account` cria a conta pendente, a ativar por hash; o cadastro a grava `ACTIVE`, e `account.status` do
+  corpo é ignorado. Conferido no código: `orgid` `41c12f9`. Não medido no serviço no ar.
+- **auth/orgid: a dispensa de captcha e de aceite da 1.151 está implantada.** A 1.151 dizia "ainda não em produção".
+  O código que a traz (`orgid` `d746542`) está na imagem do composer no ar desde 2026-11-17T02:54:34Z
+  (`yc-platform-v3/infra#162`), e a coluna foi aplicada antes (`yc-platform-v3/infra#161`); é o registro da infra no
+  `entradas.lock` do composer. O login de uma dessas contas pela borda, sem captcha e sem aceite, não foi medido.
+
 ## 1.168 — 2027-01-02
 
 - **orgid: condução de agentes.** Página nova, `orgid/endpoints/conducao-de-agentes.md`: a marca que dá a um papel,

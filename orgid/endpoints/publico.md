@@ -46,7 +46,7 @@ Verifica existência de conta (plataforma / externo).
 **Resposta:** `200` (existe) · `204` (não existe). Sem corpo.
 
 ## POST /open/up/account — registro (plataforma): conta + organização
-Cria a **conta** (estado inicial **pendente**) **e** a **organização**, vinculando a conta como
+Cria a **conta**, já **ativa** (`ACTIVE`), **e** a **organização**, vinculando a conta como
 **administradora**. É o ponto de entrada de um novo cliente na plataforma (antes do forger).
 
 **Corpo** (JSON):
@@ -57,14 +57,14 @@ Cria a **conta** (estado inicial **pendente**) **e** a **organização**, vincul
 | `account.password` | string | sim | Senha. |
 | `account.email` | string | sim | E-mail. |
 | `account.name` | string | não | Nome. |
-| `account.status` | string | não | Padrão `PENDING`. |
+| `account.status` | string | não | Ignorado: a conta nasce `ACTIVE`. |
 | `account.end*` | string | não | Endereço (rua/número/…/cep). |
 | `org.name` | string | sim | Nome da organização (vira o `{org}`). |
 | `org.client` | string | sim | **Nome da empresa cliente** que contratou a plataforma (toda org sinaliza o seu). Máx. 12 caracteres. |
 | `org.alias` | string | sim | Apelido da org. |
 | `role.name` | string | não | `SKOS_MASTER` ou `SKOS_ANALYST`. A conta nasce **também** com esse papel na organização nova: ele **soma** ao de administradora, não o substitui. Sem `role`, o registro é o de sempre. |
 
-**Resposta:** `201` — conta criada (com `id`; senha omitida). Depois: **ativar** (fluxo de hash) e seguir para o forger.
+**Resposta:** `201` — conta criada (com `id`; senha omitida), pronta para o login: não há ativação a fazer. Depois, seguir para o forger.
 `400` — `"Papel desconhecido ou não autorizado."` se `role` vier com outro nome (inclusive os `API_*`): **nada
 é criado**, nem a conta, nem a organização.
 `409` — o `username` já é de outra conta de plataforma, ou é o de uma conta de aplicação autorizada como

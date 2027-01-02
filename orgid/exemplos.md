@@ -10,7 +10,7 @@
 POST /open/up/account
 { "account": { "username": "alice", "email": "alice@acme.com", "password": "•••" },
   "org": { "name": "acme", "client": "AcmeLtda", "alias": "ACME" } }
-→ 201   // cria conta (pendente) + org "acme" + vínculo administrador
+→ 201   // cria conta (ativa) + org "acme" + vínculo administrador
 // "client" = nome da empresa cliente (obrigatório, ≤12 caracteres)
 ```
 
