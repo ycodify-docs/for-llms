@@ -149,6 +149,20 @@ paths:
   /ua/agent-conduction/{org}/conductors:
     parameters: [{ $ref: '#/components/parameters/org' }]
     get: { tags: [agentes], summary: "Contas que conduzem agentes na org agora (conta leitora autorizada)", security: [{ bearerAuth: [] }], responses: { '200': { description: "{org, conductors:[{domain, username}]}" }, '403': { $ref: '#/components/responses/Forbidden' } } }
+  /ua/agent-conduction/{org}/account/{domain}/{username}/browser-keys:
+    parameters: [{ $ref: '#/components/parameters/org' }, { name: domain, in: path, required: true, schema: { type: string, enum: [ua, up] } }, { $ref: '#/components/parameters/username' }]
+    get: { tags: [agentes], summary: "Chaves do navegador da conta, com a parte pública (conta leitora autorizada)", security: [{ bearerAuth: [] }], responses: { '200': { description: "{org, domain, username, linked, keys:[{credentialId, publicKey, algorithm, rpId, createdAt}]}" }, '400': { $ref: '#/components/responses/BadRequest' }, '403': { $ref: '#/components/responses/Forbidden' } } }
+  # ---- chave do navegador da pessoa (endpoints/chave-do-navegador.md); {dominio} é up ou ua, o do claim domain do token ----
+  /{dominio}/browser-key/challenge:
+    parameters: [{ name: dominio, in: path, required: true, schema: { type: string, enum: [up, ua] } }]
+    post: { tags: [chave], summary: "Pedir o desafio da inscrição (5 minutos, uso único)", security: [{ bearerAuth: [] }], responses: { '200': { description: "{challenge, expiresAt}" }, '403': { $ref: '#/components/responses/Forbidden' } } }
+  /{dominio}/browser-key:
+    parameters: [{ name: dominio, in: path, required: true, schema: { type: string, enum: [up, ua] } }]
+    post: { tags: [chave], summary: "Inscrever a parte pública da chave do navegador, com a senha e a assinatura do desafio", security: [{ bearerAuth: [] }], requestBody: { required: true, content: { application/json: { schema: { type: object, required: [password, challenge, credentialId, publicKey, algorithm, clientDataJSON, authenticatorData, signature], properties: { password: { type: string }, challenge: { type: string }, credentialId: { type: string, description: base64url }, publicKey: { type: string, description: "base64url do DER SubjectPublicKeyInfo" }, algorithm: { type: integer, enum: [-7, -257] }, clientDataJSON: { type: string, description: base64url }, authenticatorData: { type: string, description: base64url }, signature: { type: string, description: base64url } } } } } }, responses: { '201': { description: "{credentialId, algorithm, rpId, createdAt}" }, '400': { $ref: '#/components/responses/BadRequest' }, '401': { description: Senha errada }, '403': { $ref: '#/components/responses/Forbidden' }, '409': { description: credentialId já inscrito } } }
+    get: { tags: [chave], summary: "As chaves da própria conta", security: [{ bearerAuth: [] }], responses: { '200': { description: "{keys:[{credentialId, algorithm, rpId, createdAt}]}" }, '403': { $ref: '#/components/responses/Forbidden' } } }
+  /{dominio}/browser-key/{credentialId}:
+    parameters: [{ name: dominio, in: path, required: true, schema: { type: string, enum: [up, ua] } }, { name: credentialId, in: path, required: true, schema: { type: string } }]
+    delete: { tags: [chave], summary: "Remover uma chave da própria conta", security: [{ bearerAuth: [] }], responses: { '200': { description: "{credentialId, removed: true}" }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { description: A conta não tem essa chave } } }
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer }

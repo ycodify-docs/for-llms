@@ -15,6 +15,7 @@
 - DELETE /up/agent-conduction/{org}/reader/{username} — revogar o leitor
 - GET /ua/agent-conduction/{org}/account/{domain}/{username} — uma conta
 - GET /ua/agent-conduction/{org}/conductors — todas as contas que conduzem
+- GET /ua/agent-conduction/{org}/account/{domain}/{username}/browser-keys — as chaves do navegador da conta
 - Pitfalls
 
 ---
@@ -39,7 +40,7 @@ plataforma e como conta de aplicação, e são contas diferentes.
 | Rota | Credencial |
 |---|---|
 | `/up/agent-conduction/{org}/**` | token de **plataforma** com **administrador** (`API_MASTER`) em `{org}`. Engenheiro → `403` |
-| `/ua/agent-conduction/{org}/**` | token da conta de **aplicação** que o administrador de `{org}` autorizou como **leitora**. Qualquer outra → `403` |
+| `/ua/agent-conduction/{org}/**` | token da conta de **aplicação** que o administrador de `{org}` autorizou como **leitora**. Qualquer outra → `403`. O token tem de trazer o claim `domain` igual a `ua`: token de plataforma, ou emitido antes de o claim existir, → `403` |
 
 A conta leitora **não recebe papel** em `{org}`, e `{org}` **não precisa estar no token** dela: a autorização é
 conferida a cada chamada. Uma organização pode ter mais de uma leitora, e a mesma conta pode ser leitora de várias.
@@ -125,6 +126,31 @@ Todas as contas que conduzem agentes em `{org}` **agora**, ordenadas por `domain
 
 **Para saber quando alguém deixa de conduzir:** peça a lista de tempos em tempos e compare com a anterior. Quem
 sumiu perdeu o papel, a marca, o vínculo ativo ou a conta ativa. O orgid não avisa por conta própria.
+
+## GET /ua/agent-conduction/{org}/account/{domain}/{username}/browser-keys — as chaves do navegador da conta
+
+A parte pública das [chaves do navegador](chave-do-navegador.md) da conta, para conferir a assinatura de um ato.
+Só devolve chave de conta que tem **vínculo** com papel de `{org}`, ativo ou não.
+
+**Resposta** `200`:
+
+```json
+{
+  "org": "exemplo", "domain": "ua", "username": "bia", "linked": true,
+  "keys": [
+    { "credentialId": "<base64url>", "publicKey": "<base64url do DER SubjectPublicKeyInfo>",
+      "algorithm": -7, "rpId": "exemplo.com.br", "createdAt": 1767373400000 }
+  ]
+}
+```
+
+Conta sem vínculo com `{org}`, ou que não existe, responde `200` com `linked: false` e `keys` vazio. `algorithm` é
+`-7` (ES256) ou `-257` (RS256). `400` — `{domain}` fora de `ua`/`up` · `403` — quem chama não é leitora autorizada
+de `{org}`.
+
+**Para conferir um ato:** a assinatura do navegador é sobre `authenticatorData` seguido do SHA-256 do
+`clientDataJSON`; confira-a com a `publicKey`, e confira que o `challenge` do `clientDataJSON` é o do ato e que o
+`rpId` é um que você aceita.
 
 ## Pitfalls
 

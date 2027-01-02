@@ -83,6 +83,7 @@ O token é um JWT. Os claims desta tabela são **contrato estável**: mudança d
 | `sub` | string | id numérico da conta, como texto |
 | `iat`, `exp` | número | emissão e expiração, em segundos |
 | `username` | string | identificador do usuário |
+| `domain` | string | `up` (conta de plataforma) ou `ua` (conta de aplicação): de qual domínio é a conta do `username`, que não é único entre os dois. **Ainda não implantado** ([CHANGELOG](../CHANGELOG.md), 1.170) |
 | `email` | string | e-mail da conta |
 | `status` | string | status da conta |
 | `roles` | texto: lista JSON de strings | um item por papel: `"<papel>:<org>:<status>:<rótulo>"`; parte sem valor vem `--` |

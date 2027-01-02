@@ -2,6 +2,19 @@
 
 > Histórico de revisões desta documentação. Datas em formato `AAAA-MM-DD`.
 
+## 1.170 — 2027-01-02
+
+- **orgid: chave do navegador da pessoa.** Página nova, `orgid/endpoints/chave-do-navegador.md`: a própria conta, de
+  plataforma ou de aplicação, inscreve a parte pública da passkey com a senha e a assinatura de um desafio
+  (`POST /{up|ua}/browser-key/challenge` e `POST /{up|ua}/browser-key`), lista e remove as chaves dela.
+  `orgid/endpoints/conducao-de-agentes.md` ganha a leitura das chaves pela conta leitora
+  (`GET /ua/agent-conduction/{org}/account/{domain}/{username}/browser-keys`) e passa a dizer que as leituras exigem
+  token de conta de aplicação. `orgid/README.md` e `orgid/openapi.yaml` ganham as rotas.
+- **auth: claim `domain` no token** (`auth/README.md`): `up` ou `ua`, de qual domínio é a conta. Só acrescenta.
+- Pedido em `yc-platform-v3/composer#25`. Conferido no código: `orgid` `901b694` e `auth` `229032e` (`develop`).
+  **Ainda não implantado**: falta a infra aplicar o SQL e implantar, e não foi medido se a borda deixa as rotas novas
+  passarem, nem o comportamento em navegador.
+
 ## 1.169 — 2027-01-02
 
 - **orgid: a conta de plataforma nasce ativa.** `orgid/endpoints/publico.md` e `orgid/exemplos.md` diziam que

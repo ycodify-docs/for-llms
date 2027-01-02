@@ -109,6 +109,7 @@ verificam para autorizar. Ver [fluxo de deploy](../03-fluxo-de-deploy.md) e [coo
 | `/open` · Público (existência, registro, hash, e-mail) | [endpoints/publico.md](endpoints/publico.md) |
 | `/up` · `/open` · `/ua` · Manifesto da aplicação (marca, domínios, termos e privacidade) | [endpoints/aplicacao.md](endpoints/aplicacao.md) |
 | `/up` · `/ua` · Condução de agentes (a marca no papel e a leitura por conta autorizada) | [endpoints/conducao-de-agentes.md](endpoints/conducao-de-agentes.md) |
+| `/up` · `/ua` · Chave do navegador da pessoa (inscrever, listar e remover a passkey) | [endpoints/chave-do-navegador.md](endpoints/chave-do-navegador.md) |
 
 Erros: [erros.md](erros.md). Exemplos: [exemplos.md](exemplos.md). Contrato de fio: [openapi.yaml](openapi.yaml).
 

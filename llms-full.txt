@@ -2313,6 +2313,7 @@ O token é um JWT. Os claims desta tabela são **contrato estável**: mudança d
 | `sub` | string | id numérico da conta, como texto |
 | `iat`, `exp` | número | emissão e expiração, em segundos |
 | `username` | string | identificador do usuário |
+| `domain` | string | `up` (conta de plataforma) ou `ua` (conta de aplicação): de qual domínio é a conta do `username`, que não é único entre os dois. **Ainda não implantado** ([CHANGELOG](../CHANGELOG.md), 1.170) |
 | `email` | string | e-mail da conta |
 | `status` | string | status da conta |
 | `roles` | texto: lista JSON de strings | um item por papel: `"<papel>:<org>:<status>:<rótulo>"`; parte sem valor vem `--` |
@@ -2699,6 +2700,7 @@ verificam para autorizar. Ver [fluxo de deploy](../03-fluxo-de-deploy.md) e [coo
 | `/open` · Público (existência, registro, hash, e-mail) | [endpoints/publico.md](endpoints/publico.md) |
 | `/up` · `/open` · `/ua` · Manifesto da aplicação (marca, domínios, termos e privacidade) | [endpoints/aplicacao.md](endpoints/aplicacao.md) |
 | `/up` · `/ua` · Condução de agentes (a marca no papel e a leitura por conta autorizada) | [endpoints/conducao-de-agentes.md](endpoints/conducao-de-agentes.md) |
+| `/up` · `/ua` · Chave do navegador da pessoa (inscrever, listar e remover a passkey) | [endpoints/chave-do-navegador.md](endpoints/chave-do-navegador.md) |
 
 Erros: [erros.md](erros.md). Exemplos: [exemplos.md](exemplos.md). Contrato de fio: [openapi.yaml](openapi.yaml).
 
@@ -3863,6 +3865,7 @@ texto não foi publicado · `403` fora da org. Aceitar de novo a mesma versão n
 - DELETE /up/agent-conduction/{org}/reader/{username} — revogar o leitor
 - GET /ua/agent-conduction/{org}/account/{domain}/{username} — uma conta
 - GET /ua/agent-conduction/{org}/conductors — todas as contas que conduzem
+- GET /ua/agent-conduction/{org}/account/{domain}/{username}/browser-keys — as chaves do navegador da conta
 - Pitfalls
 
 ---
@@ -3887,7 +3890,7 @@ plataforma e como conta de aplicação, e são contas diferentes.
 | Rota | Credencial |
 |---|---|
 | `/up/agent-conduction/{org}/**` | token de **plataforma** com **administrador** (`API_MASTER`) em `{org}`. Engenheiro → `403` |
-| `/ua/agent-conduction/{org}/**` | token da conta de **aplicação** que o administrador de `{org}` autorizou como **leitora**. Qualquer outra → `403` |
+| `/ua/agent-conduction/{org}/**` | token da conta de **aplicação** que o administrador de `{org}` autorizou como **leitora**. Qualquer outra → `403`. O token tem de trazer o claim `domain` igual a `ua`: token de plataforma, ou emitido antes de o claim existir, → `403` |
 
 A conta leitora **não recebe papel** em `{org}`, e `{org}` **não precisa estar no token** dela: a autorização é
 conferida a cada chamada. Uma organização pode ter mais de uma leitora, e a mesma conta pode ser leitora de várias.
@@ -3974,6 +3977,31 @@ Todas as contas que conduzem agentes em `{org}` **agora**, ordenadas por `domain
 **Para saber quando alguém deixa de conduzir:** peça a lista de tempos em tempos e compare com a anterior. Quem
 sumiu perdeu o papel, a marca, o vínculo ativo ou a conta ativa. O orgid não avisa por conta própria.
 
+## GET /ua/agent-conduction/{org}/account/{domain}/{username}/browser-keys — as chaves do navegador da conta
+
+A parte pública das [chaves do navegador](chave-do-navegador.md) da conta, para conferir a assinatura de um ato.
+Só devolve chave de conta que tem **vínculo** com papel de `{org}`, ativo ou não.
+
+**Resposta** `200`:
+
+```json
+{
+  "org": "exemplo", "domain": "ua", "username": "bia", "linked": true,
+  "keys": [
+    { "credentialId": "<base64url>", "publicKey": "<base64url do DER SubjectPublicKeyInfo>",
+      "algorithm": -7, "rpId": "exemplo.com.br", "createdAt": 1767373400000 }
+  ]
+}
+```
+
+Conta sem vínculo com `{org}`, ou que não existe, responde `200` com `linked: false` e `keys` vazio. `algorithm` é
+`-7` (ES256) ou `-257` (RS256). `400` — `{domain}` fora de `ua`/`up` · `403` — quem chama não é leitora autorizada
+de `{org}`.
+
+**Para conferir um ato:** a assinatura do navegador é sobre `authenticatorData` seguido do SHA-256 do
+`clientDataJSON`; confira-a com a `publicKey`, e confira que o `challenge` do `clientDataJSON` é o do ato e que o
+`rpId` é um que você aceita.
+
 ## Pitfalls
 
 - **A marca é do papel, não da conta.** Desligá-la num papel tira o poder de todas as contas que só o tinham por ele.
@@ -3982,6 +4010,109 @@ sumiu perdeu o papel, a marca, o vínculo ativo ou a conta ativa. O orgid não a
 - **A leitora é sempre conta de aplicação.** O `username` de uma leitora autorizada não pode ser usado para
   registrar conta de plataforma (`409` em `POST /open/up/account`).
 - **A lista é o estado de agora**, não um histórico: duas leituras iguais não dizem que nada mudou entre elas.
+
+<!-- ===== orgid/endpoints/chave-do-navegador.md ===== -->
+
+# orgid · chave do navegador da pessoa (`/up/browser-key`, `/ua/browser-key`)
+
+> A **chave do navegador** (passkey) com que a pessoa assina os atos que são dela. Aqui a pessoa inscreve a
+> **parte pública** da chave, logada e com a senha; a chave privada nunca sai do aparelho. Quem confere a assinatura
+> de um ato lê a parte pública em [condução de agentes](conducao-de-agentes.md). Guia: [../README.md](../README.md).
+> Erros: [../erros.md](../erros.md).
+>
+> **Disponibilidade:** no código de integração do orgid e do auth; ainda não implantado. Ver o [CHANGELOG](../../CHANGELOG.md), 1.170.
+
+## Contents
+- De quem é a chave
+- Como se inscreve
+- POST /{up|ua}/browser-key/challenge — pedir o desafio
+- POST /{up|ua}/browser-key — inscrever a chave
+- GET /{up|ua}/browser-key — as chaves da própria conta
+- DELETE /{up|ua}/browser-key/{credentialId} — remover uma chave
+- O que o orgid não faz
+- Pitfalls
+
+---
+
+## De quem é a chave
+
+A chave é da **conta**, e a conta é o par (domínio, `username`): conta de plataforma em `/up/browser-key`, conta de
+aplicação em `/ua/browser-key`. O domínio do caminho tem de ser o do claim `domain` do token
+([auth](../../auth/README.md#o-que-o-login-retorna-token--claims)): token do outro domínio, ou token sem o claim,
+responde `403`. Uma conta pode ter várias chaves, uma por aparelho.
+
+## Como se inscreve
+
+1. A casca pede o desafio (`POST …/browser-key/challenge`).
+2. O navegador **cria** a chave (`navigator.credentials.create`) e guarda dela: o id (`rawId`), a chave pública
+   (`response.getPublicKey()`, o DER *SubjectPublicKeyInfo*) e o algoritmo (`response.getPublicKeyAlgorithm()`).
+3. O navegador **assina o desafio** com a chave recém-criada (`navigator.credentials.get`, com o desafio de (1) em
+   `challenge` e o id em `allowCredentials`).
+4. A casca envia tudo, com a **senha atual** da conta (`POST …/browser-key`).
+
+A assinatura de (3) é a prova de que quem inscreve tem a chave privada. O desafio vale **5 minutos** e serve **uma
+vez**.
+
+## POST /{up|ua}/browser-key/challenge — pedir o desafio
+
+Sem corpo. **Resposta** `200`:
+
+```json
+{ "challenge": "<base64url, 32 bytes>", "expiresAt": 1767373500000 }
+```
+
+## POST /{up|ua}/browser-key — inscrever a chave
+
+**Corpo** (JSON). Os campos binários vão em **base64url**, com ou sem preenchimento:
+
+| Campo | Tipo | Obrig. | Significado |
+|---|---|---|---|
+| `password` | string | sim | a senha atual da conta |
+| `challenge` | string | sim | o desafio recebido |
+| `credentialId` | string | sim | o id da chave (`rawId`), até 1023 bytes |
+| `publicKey` | string | sim | a chave pública, DER *SubjectPublicKeyInfo* |
+| `algorithm` | número | sim | `-7` (ES256) ou `-257` (RS256) |
+| `clientDataJSON` | string | sim | o da assinatura do desafio |
+| `authenticatorData` | string | sim | o da assinatura do desafio |
+| `signature` | string | sim | a assinatura do desafio |
+
+O que se confere, nesta ordem: a senha; que o `clientDataJSON` é de assinatura (`type` = `webauthn.get`) e traz o
+desafio; que a pessoa esteve presente; que o `rpId` da chave é o host da origem da página ou um sufixo dele; a
+assinatura com a `publicKey` enviada; e, por fim, que o desafio é da conta, não venceu e não foi usado.
+
+**Resposta** `201`:
+
+```json
+{ "credentialId": "<base64url>", "algorithm": -7, "rpId": "exemplo.com.br", "createdAt": 1767373400000 }
+```
+
+`400` — campo ausente ou malformado, assinatura que não confere, desafio desconhecido, vencido ou já usado ·
+`401` — senha errada · `403` — token de outro domínio ou sem o claim `domain` · `409` — esse `credentialId` já está
+inscrito. Em qualquer recusa **nada é gravado**; e só a inscrição que passou por todas as conferências gasta o desafio.
+
+## GET /{up|ua}/browser-key — as chaves da própria conta
+
+**Resposta** `200`: `{"keys":[{"credentialId","algorithm","rpId","createdAt"}]}`, da mais antiga para a mais nova.
+
+## DELETE /{up|ua}/browser-key/{credentialId} — remover uma chave
+
+**Resposta** `200 {"credentialId", "removed": true}` · `404` — a conta não tem essa chave. A chave removida deixa de
+ser devolvida a quem confere.
+
+## O que o orgid não faz
+
+- **Não confere a assinatura de um ato** nem guarda o texto assinado: devolve a parte pública a quem confere.
+- **Não limita o site em que a chave nasceu**: guarda e devolve o `rpId`, e quem confere decide se o aceita.
+- **Não guarda chave privada.**
+
+## Pitfalls
+
+- **A chave só assina em página sob o `rpId` dela.** A página onde a chave nasce e a página onde a pessoa assina
+  precisam partilhar o `rpId`.
+- **A assinatura do navegador não é sobre o texto puro**: é sobre `authenticatorData` seguido do SHA-256 do
+  `clientDataJSON`, e o que se quer assinar entra como `challenge` dentro do `clientDataJSON`.
+- **`algorithm` é número**, não texto: `"-7"` é `400`.
+- **Token emitido antes de o claim `domain` existir não serve**: faça login de novo.
 
 <!-- ===== orgid/erros.md ===== -->
 
