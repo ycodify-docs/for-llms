@@ -55,7 +55,7 @@ POST /
 POST /
 { "x": { "campoQueNaoExiste": 1 } }
 
-→ 510   // predicado fora do vocabulário do tenant
+→ 400   // atributo fora do vocabulário do tenant; a mensagem lista os declarados
 ```
 
 > O conjunto de rótulos e predicados válidos vem do **model**/projeções do tenant (ver
